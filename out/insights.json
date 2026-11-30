@@ -1,17 +1,17 @@
 {
- "through": "2026-11-28",
+ "through": "2026-11-29",
  "items": [
   {
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each reply read 193k tokens on average in the last 7 days (154k the week before). Re-reading it was 44% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each reply read 187k tokens on average in the last 7 days (157k the week before). Re-reading it was 43% of Claude spend. Start a new session, or /clear, for each new task."
   },
   {
    "kind": "tip",
    "area": "rebuilds",
    "title": "Start fresh after a break instead of resuming",
-   "detail": "16 cache rebuilds cost $17 in the last 7 days (13 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
+   "detail": "14 cache rebuilds cost $16 in the last 7 days (12 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
   },
   {
    "kind": "tip",
@@ -22,20 +22,20 @@
   {
    "kind": "trend",
    "area": "spend",
-   "title": "Claude spend up 34% on the week before",
-   "detail": "$104 in the last 7 days, against $78. Busiest day: Tue 24 Nov, at $46."
+   "title": "Claude spend up 58% on the week before",
+   "detail": "$95 in the last 7 days, against $61. Busiest day: Tue 24 Nov, at $46."
   },
   {
    "kind": "trend",
    "area": "tools",
-   "title": "Codex use up 5.7x",
-   "detail": "702 calls in the last 7 days, against 123 the week before."
+   "title": "Codex use up 3.1x",
+   "detail": "606 calls in the last 7 days, against 194 the week before."
   },
   {
    "kind": "trend",
    "area": "tools",
-   "title": "Antigravity use up 4.1x",
-   "detail": "743 calls in the last 7 days, against 181 the week before."
+   "title": "Antigravity use up 4.5x",
+   "detail": "763 calls in the last 7 days, against 169 the week before."
   },
   {
    "kind": "trend",
