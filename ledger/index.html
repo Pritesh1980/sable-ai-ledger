@@ -16,10 +16,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Marcellus&display=swap">
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
 <style>
-/* Layout: data first. A row of figures and a full-bleed waveform of every model call open the page; each section below is a small heading over full-width charts. Written readings live in the Insights drawer, opened on demand. */
+/* Layout: a morning read on a phone. What the week cost, what to do about it, the calls themselves, which AI suits
+   which work, and what shipped. Anything else waits, folded, under More detail. */
 :root {
   color-scheme: dark;
   --ink: #131110;
@@ -28,32 +27,24 @@
   --bone: #efe9dc;
   --ash: #a8a294;
   --dim: #8d877b;
-  --spark: #c8ff3a;
-  /* Model palette in fixed order, validated against --ink on every pair. Red and gold are the closest (CVD 6.7,
-     normal vision 14.4), so charts name them too; the Fable blue adds no closer pair. Models no longer in use
-     (Opus 5, Opus 4.8, Sonnet 5) share the Other models grey: their old hues failed against these. */
-  --m-opus55: #d0513b;
+  --rest: #57514a; /* bars that are context for the one that matters */
+  /* One colour, one meaning, on every chart: red is Claude (and Opus, its main model), teal GPT, violet Gemini.
+     Gold and blue are Claude's other models. Validated on --ink on every pair: CVD 9.9, normal vision 18.5. */
+  --m-opus55: #c94434;
   --m-codex: #0e9a94;
-  --m-sonnet55: #ba8b25;
-  --m-fable52: #3a65c7;
-  --m-other: #6f6a60;
-  /* Gemini, for makers and tools only (beside bone and teal: normal-vision ΔE 20, CVD 12). */
+  --m-sonnet55: #b3910b;
+  --m-fable52: #3552bc;
   --m-gemini: #927fe7;
+  --m-other: #6f6a60; /* grey on purpose: models no longer in use */
   --display: 'Marcellus', 'Trajan Pro', 'Times New Roman', serif;
   --ui: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
-  --step--1: 0.8125rem;
-  --step-0: 1rem;
-  --step-1: 1.1875rem;
+  --small: 0.875rem;
+  --text: 1rem;
+  --gap: clamp(40px, 6vw, 72px);
 }
-html { background: var(--ink); }
-body {
-  background: var(--ink);
-  color: var(--bone);
-  font-family: var(--ui);
-  font-size: var(--step-0);
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
+* { box-sizing: border-box; }
+html { background: var(--ink); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--ink); color: var(--bone); font-family: var(--ui); font-size: var(--text); line-height: 1.5; -webkit-font-smoothing: antialiased; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--ink); }
 body::after {
   content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 40; opacity: 0.07; mix-blend-mode: overlay;
@@ -62,642 +53,317 @@ body::after {
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: var(--dim); }
 a:hover { text-decoration-color: var(--bone); }
 :focus-visible { outline: 2px solid var(--bone); outline-offset: 3px; border-radius: 2px; }
-.wrap {
-  max-width: 1240px;
-  margin-inline: auto;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-}
+p, ul, ol, dl, dd, figure, h1, h2, h3 { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button, input { font: inherit; color: inherit; }
+.wrap { max-width: 1240px; margin-inline: auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.note { color: var(--ash); font-size: var(--small); max-width: 72ch; }
+.sw { width: 10px; height: 10px; border-radius: 2px; flex: none; display: inline-block; }
 
 /* masthead */
 .mast {
-  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20;
-  background: color-mix(in srgb, var(--ink) 82%, transparent);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--hairline);
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; border-bottom: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--ink) 86%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
-.mast-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 12px; }
-.brand { margin: 0; display: flex; align-items: baseline; gap: 10px; white-space: nowrap; font-weight: 400; font-size: inherit; }
+.mast-row { display: flex; align-items: center; justify-content: space-between; gap: 0 24px; min-height: 60px; }
+.brand { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; font-weight: 400; font-size: inherit; }
 .brand-mark { font-family: var(--display); font-size: 1.375rem; letter-spacing: 0.02em; }
-.brand-sub { color: var(--ash); font-size: var(--step--1); font-stretch: 112%; }
-.nav { display: flex; gap: 4px 18px; flex-wrap: wrap; justify-content: flex-end; font-size: var(--step--1); margin-left: auto; }
-.nav a { color: var(--ash); text-decoration: none; padding-block: 4px; }
+.brand-sub { color: var(--ash); font-size: var(--small); font-stretch: 112%; }
+.nav { display: flex; gap: 22px; font-size: var(--small); }
+.nav a { color: var(--ash); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
 .nav a:hover { color: var(--bone); }
 @media (max-width: 680px) {
-  .mast-row { flex-wrap: wrap; row-gap: 2px; padding-block: 10px 6px; }
-  .nav { order: 3; width: 100%; margin-left: 0; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 18px; }
-  .nav::-webkit-scrollbar { display: none; }
-  .nav a { white-space: nowrap; }
+  .mast-row { flex-wrap: wrap; padding-top: 10px; }
+  .nav { width: 100%; justify-content: space-between; gap: 8px; }
 }
 
-/* Insights: one button in the masthead, a quieter one on each section */
-.ins-btn, .ins-open {
-  appearance: none; font: inherit; font-size: var(--step--1); cursor: pointer; white-space: nowrap;
-  border: 1px solid var(--hairline); border-radius: 999px; line-height: 1.2;
-}
-.ins-btn { color: var(--bone); background: var(--surface); padding: 7px 14px; }
-.ins-btn:hover { border-color: var(--ash); }
-.ins-open { color: var(--ash); background: none; padding: 5px 12px; }
-.ins-open:hover { color: var(--bone); border-color: var(--ash); }
+/* sections open with their finding, not an introduction */
+.part { padding-block: var(--gap); border-top: 1px solid var(--hairline); scroll-margin-top: 60px; }
+.part:first-child { border-top: 0; padding-top: clamp(20px, 3vw, 36px); }
+@media (max-width: 680px) { .part { scroll-margin-top: 92px; } }
+.part h2 { font-family: var(--display); font-weight: 400; font-size: clamp(1.5rem, 2.4vw, 1.875rem); line-height: 1.15; }
+.part h2:focus { outline: none; }
+.find { margin-top: 10px; max-width: 68ch; }
+.find + .note { margin-top: 6px; }
 
-/* overview: what the page covers, then the figures */
-.overview { padding-top: clamp(24px, 3.5vw, 44px); }
-.ov-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-bottom: 18px; }
-.scope { margin: 0; color: var(--ash); font-size: var(--step--1); max-width: 110ch; }
-.scope .stamp { color: var(--bone); font-weight: 500; }
-
-.wave { margin: clamp(28px, 4vw, 44px) 0 0; position: relative; }
-.wave canvas { display: block; width: 100%; height: clamp(240px, 34vw, 380px); cursor: crosshair; touch-action: pan-y; }
-.wave-tip {
-  position: absolute; z-index: 5; pointer-events: none; min-width: 13rem; max-width: 19rem;
-  background: var(--surface); border: 1px solid var(--hairline); border-radius: 6px;
-  box-shadow: 0 16px 40px rgb(0 0 0 / 0.5); padding: 10px 12px; font-size: var(--step--1); line-height: 1.45;
-}
-.wave-tip .when { color: var(--ash); }
-.wave-tip .who { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 2px 0 4px; }
-.wave-tip .row { display: flex; justify-content: space-between; gap: 16px; }
-.wave-tip .row span:last-child { font-variant-numeric: tabular-nums; }
-.wave-tip .task-line { color: var(--ash); margin-top: 2px; }
-.wave-foot { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: flex-start; justify-content: space-between; padding-block: 16px 0; }
-.wave-cap { margin: 0; color: var(--ash); font-size: var(--step--1); max-width: 60ch; }
-.legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: var(--step--1); color: var(--ash); }
-.legend li { display: flex; align-items: center; gap: 7px; }
-.sw { width: 10px; height: 10px; border-radius: 2px; flex: none; display: inline-block; }
-
-/* figures: one row of four on wide screens; two by two below that */
-.figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
-.fig { padding: 16px 16px 18px 0; display: grid; gap: 6px; align-content: start; min-width: 0; }
-.fig + .fig { padding-left: 20px; border-left: 1px solid var(--hairline); }
-.fig-num {
-  margin: 0; font-size: clamp(1.6rem, 2.5vw, 2.25rem); font-weight: 640; font-stretch: 112%;
-  letter-spacing: -0.03em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums;
-}
-.fig-label { margin: 0; font-size: var(--step--1); color: var(--bone); font-weight: 500; }
-.fig-note { margin: 0; color: var(--ash); font-size: var(--step--1); line-height: 1.45; }
-@media (max-width: 1000px) {
-  .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 0; }
-  .fig { border-bottom: 1px solid var(--hairline); }
-  .fig + .fig { padding-left: 0; border-left: 0; }
-  .fig:nth-child(even) { padding-left: 20px; border-left: 1px solid var(--hairline); }
-}
-@media (max-width: 420px) { .fig:nth-child(even) { padding-left: 14px; } }
-.odo { display: inline-flex; align-items: flex-start; height: 1em; overflow: hidden; }
+/* the week: one figure, and the eight weeks it belongs to */
+.scope { max-width: none; margin-bottom: clamp(20px, 3vw, 32px); }
+.scope b { color: var(--bone); font-weight: 500; }
+.lead { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px clamp(32px, 6vw, 88px); align-items: center; }
+.lead-num { font-size: clamp(4.5rem, 11vw, 8.5rem); font-weight: 640; font-stretch: 116%; letter-spacing: -0.05em; line-height: 0.95; font-variant-numeric: tabular-nums; }
+.lead-line { margin-top: 14px; font-size: clamp(1.0625rem, 1.5vw, 1.25rem); line-height: 1.4; max-width: 30ch; }
+.odo { display: inline-flex; align-items: flex-start; height: 1em; overflow: hidden; padding-inline: 0.05em; margin-inline: -0.05em; letter-spacing: -0.02em; }
 .odo > span { display: inline-block; height: 1em; line-height: 1; }
-.odo-slot { overflow: hidden; }
-.odo-reel { display: flex; flex-direction: column; }
+.odo-slot { overflow: hidden; padding-inline: 0.035em; margin-inline: -0.035em; } /* room for the widest digit */
+.odo-reel { display: flex; flex-direction: column; transition: transform 1.5s cubic-bezier(0.16, 1, 0.3, 1); }
 .odo-reel span { display: block; height: 1em; line-height: 1; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .odo-reel { transition: none; } }
+.bars { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); height: clamp(190px, 24vw, 270px); margin-right: 38px; }
+.bars .grid { position: absolute; inset-inline: 0; height: 1px; background: var(--hairline); opacity: 0.6; pointer-events: none; }
+.bars .grid span { position: absolute; left: calc(100% + 8px); top: -0.65em; line-height: 1.3; font-size: var(--small); color: var(--dim); font-variant-numeric: tabular-nums; }
+.week { position: relative; z-index: 1; appearance: none; background: none; border: 0; padding: 0; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; min-width: 0; height: 100%; }
+.week .seg-bar { width: min(24px, 62%); opacity: 0.42; transition: opacity 0.15s; }
+.week .seg-bar:first-of-type { border-radius: 4px 4px 0 0; }
+.week:hover .seg-bar, .week[aria-pressed="true"] .seg-bar { opacity: 1; }
+.week b { font-size: var(--small); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ash); line-height: 1.5; }
+.week[aria-pressed="true"] b { color: var(--bone); }
+.days { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); margin-right: 38px; border-top: 1px solid var(--dim); padding-top: 6px; color: var(--dim); font-size: var(--small); text-align: center; white-space: nowrap; }
+@media (max-width: 900px) { .days span:nth-child(odd) { visibility: hidden; } }
+.keys { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 14px; font-size: var(--small); color: var(--ash); }
+.keys li { display: inline-flex; align-items: center; gap: 8px; }
+.keys b { color: var(--bone); font-weight: 600; font-variant-numeric: tabular-nums; }
+.keys .when { width: 100%; color: var(--bone); }
+@media (max-width: 900px) { .lead { grid-template-columns: minmax(0, 1fr); } .lead-line { max-width: 34ch; } }
 
-/* sections: a small heading row, then the charts at full width */
-.spread { display: grid; gap: 24px; padding-block: clamp(36px, 4.5vw, 64px); border-top: 1px solid var(--hairline); }
-.wave + .spread, .overview + .spread { margin-top: clamp(36px, 4.5vw, 56px); }
-.spread, .foot, .overview { scroll-margin-top: 64px; }
-@media (max-width: 680px) { .spread, .foot, .overview { scroll-margin-top: 92px; } }
-.spread-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; }
-.spread-head h2 { font-family: var(--display); font-weight: 400; font-size: clamp(1.5rem, 2.3vw, 1.875rem); line-height: 1.1; margin: 0; }
-.spread-head h2:focus { outline: none; }
-.spread-head p { margin: 6px 0 0; color: var(--ash); max-width: 78ch; font-size: var(--step--1); line-height: 1.55; }
-.spread-body { display: grid; gap: 32px; min-width: 0; }
-.relay { border-top: 1px solid var(--hairline); padding-top: 20px; margin-top: 8px; min-width: 0; }
-.relay-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
-.relay-pick { display: flex; align-items: center; gap: 8px; font-size: var(--step--1); color: var(--ash); min-width: 0; max-width: 100%; }
-.relay-pick select { font: inherit; color: var(--bone); background: var(--surface); border: 1px solid var(--hairline); border-radius: 6px; padding: 5px 8px; max-width: min(420px, 70vw); }
-.tips { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px 32px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
-.tip { border-top: 1px solid var(--hairline); padding-top: 12px; display: grid; gap: 6px; align-content: start; min-width: 0; }
-.tip-kind { margin: 0; font-size: var(--step--1); font-weight: 600; color: var(--ash); text-transform: uppercase; letter-spacing: 0.06em; }
-.tip-kind.is-tip { color: var(--bone); }
-.tip-title { margin: 0; font-weight: 600; }
-.tip-detail { margin: 0; color: var(--ash); font-size: var(--step--1); line-height: 1.55; max-width: 70ch; }
-.spread-body > * { min-width: 0; }
-.chart { width: 100%; min-width: 0; }
-.chart-title { margin: 0 0 4px; font-size: var(--step-0); font-weight: 600; }
-.chart-note { margin: 0 0 12px; color: var(--ash); font-size: var(--step--1); max-width: 70ch; }
-.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px 48px; }
-@media (max-width: 1100px) { .pair { grid-template-columns: minmax(0, 1fr); } }
-.pair-wide { grid-column: 1 / -1; }
-.narrow { max-width: 62rem; }
-.narrower { max-width: 40rem; }
-
-/* the Insights drawer */
-.drawer {
-  position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0; width: min(460px, 100vw); height: 100dvh; max-width: 100vw; max-height: none;
-  border: 0; border-left: 1px solid var(--hairline); background: var(--surface); color: var(--bone); overflow-y: auto; overscroll-behavior: contain;
+.minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: clamp(32px, 4vw, 52px); border-block: 1px solid var(--hairline); }
+.mini { padding: 16px 20px 18px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: end; }
+.mini + .mini { padding-left: 20px; border-left: 1px solid var(--hairline); }
+.mini-num { font-size: 1.875rem; font-weight: 640; font-stretch: 112%; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.mini-label { grid-column: 1 / -1; font-weight: 500; line-height: 1.35; margin-top: 4px; }
+.mini .note { grid-column: 1 / -1; }
+.spark { display: flex; align-items: flex-end; gap: 3px; height: 34px; }
+.spark i { width: 7px; min-height: 2px; background: var(--rest); border-radius: 2px 2px 0 0; }
+.spark i:last-child { background: var(--bone); }
+.spark i.none { background: var(--hairline); height: 2px; }
+@media (max-width: 760px) {
+  .minis { grid-template-columns: minmax(0, 1fr); }
+  .mini { padding: 14px 0; }
+  .mini + .mini { padding-left: 0; border-left: 0; border-top: 1px solid var(--hairline); }
+  .mini-num { grid-row: span 1; }
 }
-.drawer::backdrop { background: rgb(0 0 0 / 0.55); }
-.drawer[open] { animation: drawer-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
-@keyframes drawer-in { from { transform: translateX(28px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .drawer[open] { animation: none; } }
-@media (max-width: 520px) { .drawer { border-left: 0; } }
-html:has(.drawer[open]) { overflow: hidden; }
-.drawer-in { min-height: 100%; box-sizing: border-box; padding: calc(18px + env(safe-area-inset-top, 0px)) 24px calc(32px + env(safe-area-inset-bottom, 0px)); }
-.drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.drawer-head h2 { font-family: var(--display); font-weight: 400; font-size: 1.625rem; margin: 0; }
-.drawer-head h2:focus { outline: none; }
-.drawer-note { margin: 8px 0 8px; color: var(--ash); font-size: var(--step--1); line-height: 1.55; }
-.ins { padding: 18px 12px 20px; margin-inline: -12px; border-top: 1px solid var(--hairline); border-radius: 6px; scroll-margin-top: 12px; transition: background-color 0.6s ease; }
-.ins.flash { background: color-mix(in srgb, var(--bone) 7%, transparent); transition-duration: 0.15s; }
-.ins-jump { display: inline-block; font-size: var(--step--1); font-weight: 600; color: var(--ash); text-decoration: none; margin-bottom: 8px; }
-.ins-jump:hover, .ins-jump:focus-visible { color: var(--bone); text-decoration: underline; }
-.ins h3 { font-family: var(--display); font-weight: 400; font-size: 1.375rem; line-height: 1.25; margin: 0 0 10px; text-wrap: balance; }
-.ins p { margin: 0; line-height: 1.6; }
-.ins b { font-weight: 600; font-stretch: 108%; }
 
-/* cycles: one row per kind of round, a bar per lead model on that row's own scale */
-.pairs { display: grid; gap: 18px; margin-top: 18px; }
-.pair-row { display: grid; grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr); gap: 6px 20px; align-items: center; }
-.pair-label { font-size: var(--step--1); line-height: 1.35; }
-.pair-label small { display: block; color: var(--ash); font-size: 0.75rem; }
-.pair-bars { display: grid; gap: 6px; }
-.pair-bar { display: grid; grid-template-columns: minmax(0, 1fr) 3.5rem; gap: 10px; align-items: center; font-size: var(--step--1); color: var(--ash); font-variant-numeric: tabular-nums; }
-.pair-bar .track { display: block; height: 10px; }
-.pair-bar i { display: block; height: 10px; border-radius: 0 4px 4px 0; min-width: 2px; }
-.pair-bar span:last-child { text-align: right; }
-@media (max-width: 560px) { .pair-row { grid-template-columns: minmax(0, 1fr); } }
-.titled { display: inline-flex; align-items: baseline; gap: 9px; }
-.titled .sw { transform: translateY(1px); }
+/* do this */
+.tips { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 28px clamp(28px, 4vw, 56px); margin-top: 22px; }
+.tip-title { font-weight: 600; font-size: 1.0625rem; line-height: 1.35; }
+.tip-detail { margin-top: 6px; color: var(--ash); font-size: 0.9375rem; line-height: 1.55; max-width: 60ch; }
+
+/* every call */
+#calls { padding-top: 0; border-top: 0; } /* its rule sits on the column, like the others; only the waveform runs full width */
+.calls-head { border-top: 1px solid var(--hairline); padding-block: var(--gap) 4px; }
+.wave { position: relative; margin-top: 14px; }
+.wave canvas { display: block; width: 100%; height: clamp(250px, 34vw, 380px); cursor: crosshair; touch-action: pan-y; }
+.wave-tip {
+  position: absolute; z-index: 5; pointer-events: none; min-width: 13rem; max-width: 19rem; padding: 10px 12px;
+  background: var(--surface); border: 1px solid var(--hairline); border-radius: 6px; box-shadow: 0 16px 40px rgb(0 0 0 / 0.5); font-size: var(--small); line-height: 1.45;
+}
+.wave-tip .when, .wave-tip .task-line { color: var(--ash); }
+.wave-tip .who { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 2px 0 4px; }
+.wave-tip .row { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: var(--small); color: var(--ash); margin-top: 12px; }
+.legend li { display: flex; align-items: center; gap: 8px; }
+
+/* filters */
+.segs { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 20px; }
+.seg { display: inline-flex; padding: 2px; border: 1px solid var(--hairline); border-radius: 999px; max-width: 100%; }
+.seg button { appearance: none; background: none; border: 0; border-radius: 999px; padding: 0 14px; min-height: 40px; font-size: var(--small); color: var(--ash); cursor: pointer; white-space: nowrap; }
+.seg button:hover { color: var(--bone); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--bone); box-shadow: inset 0 0 0 1px var(--hairline); }
+@media (max-width: 420px) { .seg button { padding: 0 11px; } }
 
 /* tables */
 .tbl-wrap { overflow-x: auto; }
-table.tbl { width: 100%; border-collapse: collapse; font-size: var(--step--1); font-variant-numeric: tabular-nums; }
-.tbl th { text-align: left; font-weight: 500; color: var(--ash); padding: 8px 10px; border-bottom: 1px solid var(--hairline); white-space: nowrap; vertical-align: bottom; }
-.tbl td { padding: 9px 10px; border-bottom: 1px solid color-mix(in srgb, var(--hairline) 60%, transparent); white-space: nowrap; }
+.tbl { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
+.tbl th { text-align: left; font-weight: 500; color: var(--ash); font-size: var(--small); padding: 8px 10px; border-bottom: 1px solid var(--hairline); vertical-align: bottom; line-height: 1.3; }
+.tbl td { padding: 13px 10px; border-bottom: 1px solid color-mix(in srgb, var(--hairline) 60%, transparent); white-space: nowrap; }
+.tbl th:first-child, .tbl td:first-child { padding-left: 0; }
+.tbl th:last-child, .tbl td:last-child { padding-right: 0; }
 .tbl .num { text-align: right; }
-.tbl td.title { white-space: normal; min-width: 12rem; max-width: 20rem; line-height: 1.4; overflow-wrap: anywhere; }
-.tbl td.title a { text-decoration: none; color: var(--bone); }
-.tbl td.title a:hover, .tbl td.title a:focus-visible { text-decoration: underline; text-decoration-color: var(--ash); }
-.tbl tbody tr:hover td { background: color-mix(in srgb, var(--surface) 70%, transparent); }
-.tbl tr.faded td { color: var(--dim); }
-.tbl tr.faded .sw { opacity: 0.5; }
+.tbl td.none { color: var(--dim); }
+.tbl td.best { font-weight: 640; font-stretch: 108%; }
 .tbl th[title] { text-decoration: underline dotted var(--dim); text-underline-offset: 4px; cursor: help; }
-.tbl th button { appearance: none; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
-.tbl th button:hover { color: var(--bone); }
-.tbl th[aria-sort="ascending"] button::after { content: " \2191"; }
-.tbl th[aria-sort="descending"] button::after { content: " \2193"; }
-.who { display: inline-flex; align-items: center; gap: 8px; }
-.costbar { display: inline-flex; align-items: center; gap: 10px; justify-content: flex-end; }
-.costbar i { display: inline-block; height: 6px; border-radius: 3px; }
-.code { font-stretch: 88%; color: var(--ash); }
-@media (max-width: 720px) { .tbl .opt { display: none; } }
-.tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.search {
-  font: inherit; font-size: var(--step--1); color: var(--bone); background: var(--surface);
-  border: 1px solid var(--hairline); border-radius: 6px; padding: 8px 12px; width: min(100%, 22rem);
-}
+.who { display: inline-flex; align-items: center; gap: 9px; }
+#tbl-ais { margin-top: 18px; }
+#tbl-ais td:first-child { width: 30%; }
+#more .tbl { font-size: var(--small); }
+#more .tbl td { padding-block: 9px; }
+@media (max-width: 520px) { #tbl-ais th, #tbl-ais td { padding-inline: 5px; } #tbl-ais th:first-child, #tbl-ais td:first-child { padding-left: 0; } #tbl-ais th:last-child, #tbl-ais td:last-child { padding-right: 0; } .who { gap: 7px; } }
+
+/* what shipped */
+.search { background: var(--surface); border: 1px solid var(--hairline); border-radius: 999px; padding: 0 16px; min-height: 44px; font-size: 1rem; width: min(100%, 20rem); appearance: none; }
 .search::placeholder { color: var(--dim); }
-.more {
-  font: inherit; font-size: var(--step--1); color: var(--bone); background: none; cursor: pointer;
-  border: 1px solid var(--hairline); border-radius: 999px; padding: 8px 16px; margin-top: 16px;
+.ship { margin-top: 18px; border-top: 1px solid var(--hairline); }
+.ship li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 2px 14px; align-items: baseline; padding: 13px 0; border-bottom: 1px solid color-mix(in srgb, var(--hairline) 60%, transparent); }
+.ship .what { line-height: 1.35; overflow-wrap: anywhere; }
+.ship .what a { text-decoration: none; }
+.ship .what a:hover, .ship .what a:focus-visible { text-decoration: underline; text-decoration-color: var(--ash); }
+.ship .cost { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.ship .meta { grid-column: 2 / -1; color: var(--ash); font-size: var(--small); display: flex; flex-wrap: wrap; gap: 0 16px; }
+.ship .empty { grid-column: 1 / -1; color: var(--ash); }
+@media (min-width: 900px) {
+  .ship li { grid-template-columns: 10px minmax(0, 1fr) 25rem 5rem; }
+  .ship .meta { grid-column: 3; grid-row: 1; display: grid; grid-template-columns: 5rem 5.5rem 1fr 5rem; gap: 0 12px; }
+  .ship .cost { grid-column: 4; grid-row: 1; }
 }
-.more:hover { border-color: var(--ash); }
-details.numbers { font-size: var(--step--1); color: var(--ash); }
-details.numbers summary { cursor: pointer; width: max-content; }
-details.numbers[open] summary { margin-bottom: 10px; }
+.more-btn { appearance: none; background: none; border: 1px solid var(--hairline); border-radius: 999px; padding: 0 18px; min-height: 44px; margin-top: 18px; font-size: var(--small); cursor: pointer; }
+.more-btn:hover { border-color: var(--ash); }
 
-/* the models: a donut by maker beside a bar for every model */
-.seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--hairline); border-radius: 999px; }
-.seg button {
-  appearance: none; font: inherit; font-size: var(--step--1); color: var(--ash); background: none;
-  border: 0; border-radius: 999px; padding: 5px 12px; cursor: pointer; white-space: nowrap;
-}
-.seg button:hover { color: var(--bone); }
-.seg button[aria-pressed="true"] { background: var(--surface); color: var(--bone); box-shadow: inset 0 0 0 1px var(--hairline); }
-.seg-row { display: flex; flex-wrap: wrap; gap: 10px 14px; }
-.mix { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 32px 56px; align-items: start; }
-@media (max-width: 900px) { .mix { grid-template-columns: minmax(0, 1fr); } }
-.donut { position: relative; }
-.donut-mid { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
-.donut-mid b { font-size: 1.75rem; font-weight: 640; font-stretch: 112%; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
-.donut-mid span { color: var(--ash); font-size: var(--step--1); margin-top: 4px; }
-.mix-list { display: grid; gap: 10px; }
-.mix-row { display: grid; grid-template-columns: minmax(8.5rem, 13rem) minmax(0, 1fr) 3.25rem 4.5rem; gap: 4px 14px; align-items: center; font-size: var(--step--1); }
-.mix-name { line-height: 1.3; min-width: 0; }
-.mix-name small { display: block; color: var(--ash); font-size: 0.75rem; }
-.mix-row .track { display: block; height: 10px; }
-.mix-row i { display: block; height: 10px; border-radius: 0 4px 4px 0; min-width: 2px; }
-.mix-row .share { text-align: right; font-variant-numeric: tabular-nums; }
-.mix-row .amt { text-align: right; font-variant-numeric: tabular-nums; color: var(--ash); }
-@media (max-width: 520px) {
-  .mix-row { grid-template-columns: minmax(0, 1fr) 3rem 4.25rem; }
-  .mix-row .track { grid-column: 1 / -1; grid-row: 2; }
-}
-
-/* codex roles */
-.roles { display: grid; gap: 14px; }
-.role { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 4.5rem; gap: 12px; align-items: center; font-size: var(--step--1); }
-.role-bar { height: 8px; border-radius: 4px; background: var(--m-codex); }
-.role-val { text-align: right; color: var(--ash); font-variant-numeric: tabular-nums; }
-.roles.agy .role-bar { background: var(--m-gemini); }
-.agy-copy { margin: 0; max-width: 78ch; line-height: 1.6; }
-.gem-tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; max-width: 78ch; }
-.gem-tasks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--hairline); font-size: var(--step--1); }
-.gem-tasks li:last-child { border-bottom: 1px solid var(--hairline); }
-.gem-tasks .t { color: var(--bone); min-width: 0; }
-.gem-tasks .m { color: var(--ash); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-
-/* footer */
-.foot { border-top: 1px solid var(--hairline); padding-block: clamp(48px, 7vw, 88px) clamp(40px, 6vw, 64px); display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(24px, 4vw, 64px); }
-@media (max-width: 900px) { .foot { grid-template-columns: minmax(0, 1fr); } }
-.foot h2 { font-family: var(--display); font-weight: 400; font-size: 1.75rem; margin: 0; }
-.foot p { color: var(--ash); margin: 12px 0 0; max-width: 42ch; font-size: var(--step--1); line-height: 1.6; }
-.defs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 40px; margin: 0; font-size: var(--step--1); }
-@media (max-width: 640px) { .defs { grid-template-columns: minmax(0, 1fr); } }
-.defs dt { font-weight: 600; margin-bottom: 4px; }
-.defs dd { margin: 0; color: var(--ash); line-height: 1.55; }
-.prices { margin-top: 14px; }
+/* more detail: one fold per question, built when opened */
+.folds { margin-top: 18px; border-top: 1px solid var(--hairline); }
+.folds > details { border-bottom: 1px solid var(--hairline); }
+.folds > details > summary { display: flex; align-items: center; min-height: 52px; cursor: pointer; list-style: none; gap: 12px; }
+.folds > details > summary::-webkit-details-marker { display: none; }
+.folds > details > summary::before { content: ""; width: 7px; height: 7px; border-right: 1.5px solid var(--ash); border-bottom: 1.5px solid var(--ash); transform: rotate(-45deg); transition: transform 0.15s; flex: none; margin-inline: 2px 4px; }
+.folds > details[open] > summary::before { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { .folds > details > summary::before { transition: none; } }
+.fold { padding: 4px 0 28px; display: grid; gap: 16px; min-width: 0; }
+.chart { width: 100%; min-width: 0; }
+.pairs { display: grid; gap: 16px; max-width: 62rem; }
+.pair-row { display: grid; grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr); gap: 6px 20px; align-items: center; }
+.pair-label { font-size: var(--small); line-height: 1.35; }
+.pair-label small { display: block; color: var(--ash); font-size: var(--small); }
+.pair-bars { display: grid; gap: 6px; }
+.pair-bar { display: grid; grid-template-columns: minmax(0, 1fr) 3rem; gap: 10px; align-items: center; font-size: var(--small); color: var(--ash); font-variant-numeric: tabular-nums; }
+.pair-bar .track, .pair-bar i { display: block; height: 10px; }
+.pair-bar i { border-radius: 0 4px 4px 0; min-width: 2px; }
+.pair-bar span:last-child { text-align: right; }
+@media (max-width: 560px) { .pair-row { grid-template-columns: minmax(0, 1fr); } }
+.defs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px 48px; font-size: var(--small); }
+.defs dt { font-weight: 600; }
+.defs dd { color: var(--ash); line-height: 1.55; max-width: 70ch; }
+.foot { padding-block: 28px calc(36px + env(safe-area-inset-bottom, 0px)); color: var(--ash); font-size: var(--small); }
 </style>
 
 <header class="mast">
   <div class="wrap mast-row">
     <h1 class="brand"><span class="brand-mark">Sable</span><span class="brand-sub">AI ledger</span></h1>
     <nav class="nav" aria-label="Sections">
-      <a href="#pertask">Per task</a>
-      <a href="#tips">Tips</a>
-      <a href="#timeline">Timeline</a>
-      <a href="#models">The models</a>
-      <a href="#gemini">Gemini</a>
-      <a href="#bill">The bill</a>
-      <a href="#work">The work</a>
-      <a href="#cycles">The cycles</a>
-      <a href="#days">Over time</a>
-      <a href="#tasks">Every task</a>
-      <a href="#long">The long view</a>
+      <a href="#week">Week</a>
+      <a href="#tips">Do this</a>
+      <a href="#calls">Calls</a>
+      <a href="#ais">Which AI</a>
+      <a href="#shipped">Shipped</a>
+      <a href="#more">More</a>
     </nav>
-    <button type="button" class="ins-btn" data-ins="" aria-haspopup="dialog" aria-controls="insights">Insights</button>
   </div>
 </header>
 
 <main>
-  <section class="overview" id="overview" aria-label="Overview">
-    <div class="wrap">
-      <div class="ov-head">
-        <p class="scope" id="scope">Loading Claude Code, Codex and Antigravity usage.</p>
-        <button type="button" class="ins-open" data-ins="overview" aria-haspopup="dialog" aria-label="Insight for the overview">Insight</button>
+  <section class="wrap part" id="week" aria-label="This week">
+    <p class="note scope" id="scope">Loading Claude Code, Codex and Antigravity usage.</p>
+    <div class="lead">
+      <div>
+        <p class="lead-num" id="wk-num">—</p>
+        <p class="lead-line" id="wk-line"></p>
       </div>
-      <div class="figures" id="figures">
-        <div class="fig"><p class="fig-num" id="fig-total">—</p><p class="fig-label" id="fig-total-label">Claude cost in total</p><p class="fig-note" id="fig-total-note"></p></div>
-        <div class="fig"><p class="fig-num" id="fig-week">—</p><p class="fig-label">Claude cost, last 7 days</p><p class="fig-note" id="fig-week-note"></p></div>
-        <div class="fig"><p class="fig-num" id="fig-task">—</p><p class="fig-label">Median cost per shipped task</p><p class="fig-note" id="fig-task-note"></p></div>
-        <div class="fig"><p class="fig-num" id="fig-ctx">—</p><p class="fig-label">Context per reply, last 7 days</p><p class="fig-note" id="fig-ctx-note"></p></div>
+      <div>
+        <div class="bars" id="wk-bars" role="group" aria-label="Value used per week, by AI. Choose a week to see its figures."></div>
+        <div class="days" id="wk-days" aria-hidden="true"></div>
+        <ul class="keys" id="wk-legend" aria-live="polite"></ul>
       </div>
+    </div>
+    <div class="minis" id="minis"></div>
+  </section>
+
+  <section class="wrap part" id="tips" aria-labelledby="tips-h">
+    <h2 id="tips-h" tabindex="-1">Do this</h2>
+    <ol class="tips" id="tips-list"></ol>
+  </section>
+
+  <section class="part" id="calls" aria-labelledby="calls-h">
+    <div class="wrap calls-head">
+      <h2 id="calls-h" tabindex="-1">Every call</h2>
+      <p class="note find">Each bar is one call in the last 30 days, as tall as the tokens it read. A ramp is a session re-reading more as it grows. Quiet days take less room. Tap or point at a bar to read it.</p>
     </div>
     <figure class="wave">
       <canvas id="wave" tabindex="0" role="img" aria-label="Waveform of every model call in the last 30 days: Claude Code above the line, Codex and Antigravity below it"></canvas>
       <div class="wave-tip" id="wave-tip" hidden aria-live="polite"></div>
-      <figcaption class="wrap wave-foot">
-        <p class="wave-cap">Every model call in the last 30 days: Claude Code above the line, Codex and Antigravity below. Height is the tokens a call read, so each ramp is one session re-reading more as it grows. Point at it to read a call.</p>
-        <ul class="legend" id="wave-legend"></ul>
-      </figcaption>
+      <figcaption class="wrap"><ul class="legend" id="wave-legend"></ul></figcaption>
     </figure>
   </section>
 
-  <section class="wrap spread" id="pertask" aria-labelledby="pertask-h" hidden>
-    <div class="spread-head">
-      <div>
-        <h2 id="pertask-h" tabindex="-1">Cost per shipped task</h2>
-        <p id="pertask-note">What a shipped task cost on average, by the model that led it.</p>
-      </div>
-      <div class="seg" role="group" aria-label="Tasks shown" id="pertask-view"></div>
+  <section class="wrap part" id="ais" aria-labelledby="ais-h">
+    <h2 id="ais-h" tabindex="-1">Which AI for what</h2>
+    <p class="find" id="ais-find"></p>
+    <p class="note" id="ais-note"></p>
+    <div class="segs">
+      <div class="seg" role="group" aria-label="Kind of work" id="ais-kind"></div>
+      <div class="seg" role="group" aria-label="Size of task" id="ais-size"></div>
     </div>
-    <div>
-      <p class="chart-note">Claude at list prices, GPT and Gemini (darker) estimated from API rates. The tick is the median. Models that led fewer than 3 tasks are left out.</p>
-      <div class="chart" id="chart-pertask" style="height: 300px" role="img" aria-label="Average cost per shipped task for each lead model, Claude at list prices and GPT and Gemini estimated"></div>
-    </div>
+    <div class="tbl-wrap"><table class="tbl" id="tbl-ais"></table></div>
   </section>
 
-  <section class="wrap spread" id="tips" aria-labelledby="tips-h" hidden>
-    <div class="spread-head">
-      <div>
-        <h2 id="tips-h" tabindex="-1">Tips and trends</h2>
-        <p id="tips-note">Worked out from your usage at every refresh.</p>
-      </div>
+  <section class="wrap part" id="shipped" aria-labelledby="ship-h">
+    <h2 id="ship-h" tabindex="-1">What shipped</h2>
+    <p class="find" id="ship-find"></p>
+    <div class="segs">
+      <div class="seg" role="group" aria-label="Tasks shown" id="ship-view"></div>
+      <input type="search" class="search" id="ship-search" placeholder="Search tasks" aria-label="Search tasks">
     </div>
-    <ol class="tips" id="tips-list"></ol>
+    <ol class="ship" id="ship-list"></ol>
+    <button type="button" class="more-btn" id="ship-more"></button>
   </section>
 
-  <section class="wrap spread" id="timeline" aria-labelledby="timeline-h" hidden>
-    <div class="spread-head">
-      <div>
-        <h2 id="timeline-h" tabindex="-1">Who worked when</h2>
-        <p id="tl-note">Sable work by Claude Code, Codex and Antigravity.</p>
-      </div>
-      <div class="seg" role="group" aria-label="Period shown" id="tl-view"></div>
-    </div>
-    <div>
-      <p class="chart-note">Each line is a task: it leaves main for the lane of the AI working on it and rejoins main where it merged. Hollow capsules are reviews. Click a line to see its relay below.</p>
-      <div class="chart" id="chart-timeline" style="height: 480px" role="img" aria-label="Every Claude Code, Codex and Antigravity session on Sable, with merges to main"></div>
-      <ul class="legend" id="tl-legend" style="margin-top: 10px"></ul>
-    </div>
-    <div class="relay" id="relay">
-      <div class="relay-head">
-        <p class="chart-title" id="relay-title">Relay</p>
-        <label class="relay-pick"><span>Task</span> <select id="relay-pick"></select></label>
-      </div>
-      <p class="chart-note" id="relay-note"></p>
-      <div class="chart" id="chart-relay" style="height: 190px" role="img" aria-label="Relay of one task: which AI built, reviewed and fixed it, and when it merged to main"></div>
-    </div>
-  </section>
-
-  <section class="wrap spread" id="models" aria-labelledby="models-h">
-    <div class="spread-head">
-      <div>
-        <h2 id="models-h" tabindex="-1">The models</h2>
-        <p>Each model's share of the work across Claude Code, Codex and Antigravity.</p>
-      </div>
-      <button type="button" class="ins-open" data-ins="models" aria-haspopup="dialog" aria-label="Insight for The models">Insight</button>
-    </div>
-    <div class="spread-body">
-      <div class="seg-row">
-        <div class="seg" role="group" aria-label="Measure">
-          <button type="button" data-measure="tokens" aria-pressed="true">Tokens</button>
-          <button type="button" data-measure="calls" aria-pressed="false">Calls</button>
-        </div>
-        <div class="seg" role="group" aria-label="Period">
-          <button type="button" data-period="30" aria-pressed="true">Last 30 days</button>
-          <button type="button" data-period="all" aria-pressed="false">All kept logs</button>
-        </div>
-      </div>
-      <div class="mix">
-        <div>
-          <p class="chart-title">By maker</p>
-          <div class="donut">
-            <div class="chart" id="chart-makers" style="height: 300px" role="img"></div>
-            <p class="donut-mid" aria-hidden="true"><b id="mix-total">—</b><span id="mix-unit"></span></p>
-          </div>
-        </div>
-        <div>
-          <p class="chart-title">By model</p>
-          <p class="chart-note" id="mix-note"></p>
-          <div class="mix-list" id="mix-list"></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="wrap spread" id="gemini" aria-labelledby="gem-h" hidden>
-    <div class="spread-head">
-      <div>
-        <h2 id="gem-h" tabindex="-1">Where Gemini is used</h2>
-        <p>Which Gemini models did which jobs, and on which Sable work. Nearly all of it runs in Antigravity.</p>
-      </div>
-    </div>
-    <div class="spread-body">
-      <p class="agy-copy" id="gem-copy"></p>
-      <div>
-        <p class="chart-title">Tokens per week, by job</p>
-        <p class="chart-note">Planning and carrying out are Antigravity's two-model mode: Gemini 4 Argon plans, Gemini 4 Hydrogen does the steps. Reviewing is agy --print.</p>
-        <div class="chart" id="chart-gem" style="height: 280px" role="img" aria-label="Gemini tokens per week, split into planning, carrying out, building alone and reviewing"></div>
-      </div>
-      <div class="pair">
-        <div>
-          <p class="chart-title">Which Gemini</p>
-          <p class="chart-note">Share of Gemini tokens, all kept logs.</p>
-          <div class="roles agy" id="gem-models"></div>
-        </div>
-        <div>
-          <p class="chart-title">On which kind of Sable work</p>
-          <p class="chart-note">Share of Gemini task tokens. Tasks in brackets.</p>
-          <div class="roles agy" id="gem-kinds"></div>
-        </div>
-      </div>
-      <div>
-        <p class="chart-title">The Sable tasks it worked on most</p>
-        <p class="chart-note">By Gemini tokens. Led: Gemini wrote most of it. Reviewed: it critiqued another AI's work.</p>
-        <ol class="gem-tasks" id="gem-tasks"></ol>
-      </div>
-    </div>
-  </section>
-
-  <section class="wrap spread" id="bill" aria-labelledby="bill-h">
-    <div class="spread-head">
-      <div>
-        <h2 id="bill-h" tabindex="-1">The bill</h2>
-        <p>Claude cost at API list prices, by model and kind of token.</p>
-      </div>
-      <button type="button" class="ins-open" data-ins="bill" aria-haspopup="dialog" aria-label="Insight for The bill">Insight</button>
-    </div>
-    <div class="spread-body">
-      <div>
-        <p class="chart-title">From model to kind of token</p>
-        <p class="chart-note">On a Max plan this is value used, not money spent. Codex and models under $1 are left out.</p>
-        <div class="chart" id="chart-sankey" style="height: 440px"></div>
-      </div>
-      <details class="numbers"><summary>The numbers behind it</summary><div class="tbl-wrap"><table class="tbl" id="tbl-sankey"></table></div></details>
-      <div>
-        <p class="chart-title">By project</p>
-        <p class="chart-note" id="projects-note">Every call, by the folder it ran in.</p>
-        <div class="tbl-wrap"><table class="tbl" id="tbl-projects"></table></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="wrap spread" id="work" aria-labelledby="work-h">
-    <div class="spread-head">
-      <div>
-        <h2 id="work-h" tabindex="-1">The work</h2>
-        <p>What each task took, grouped by the model that wrote most of it.</p>
-      </div>
-      <button type="button" class="ins-open" data-ins="work" aria-haspopup="dialog" aria-label="Insight for The work">Insight</button>
-    </div>
-    <div class="spread-body">
-      <div>
-        <p class="chart-title">Tokens per task, by lead model</p>
-        <p class="chart-note">Each dot is a task, placed by all the tokens spent on it. Log scale: each gridline is ten times the last.</p>
-        <div class="chart" id="chart-swarm" style="height: 420px"></div>
-      </div>
-      <div>
-        <p class="chart-title">Models side by side</p>
-        <p class="chart-note">Medians across the tasks each model led. Faded rows led fewer than 5 tasks.</p>
-        <div class="tbl-wrap"><table class="tbl" id="tbl-models"></table></div>
-      </div>
-      <div id="bytype-block" class="narrower" hidden>
-        <p class="chart-title">The same kind of work</p>
-        <p class="chart-note" id="bytype-note">Median cost per task, by kind of change. Tasks in brackets.</p>
-        <div class="tbl-wrap"><table class="tbl" id="tbl-bytype"></table></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="wrap spread" id="cycles" aria-labelledby="cycles-h">
-    <div class="spread-head">
-      <div>
-        <h2 id="cycles-h" tabindex="-1">The cycles</h2>
-        <p>Rounds each task took before it shipped, for the two models that led the most.</p>
-      </div>
-      <button type="button" class="ins-open" data-ins="cycles" aria-haspopup="dialog" aria-label="Insight for The cycles">Insight</button>
-    </div>
-    <div class="spread-body">
-      <div class="narrow">
-        <p class="chart-title">Rounds per task, by lead model</p>
-        <p class="chart-note">Averages. Each row has its own scale, so compare within a row.</p>
-        <ul class="legend" id="cycles-legend"></ul>
+  <section class="wrap part" id="more" aria-labelledby="more-h">
+    <h2 id="more-h" tabindex="-1">More detail</h2>
+    <div class="folds">
+      <details id="fold-noticed"><summary>Everything else it noticed</summary><div class="fold"><p class="note" id="noticed-note"></p><ul class="tips" id="noticed" style="margin-top: 0"></ul></div></details>
+      <details id="fold-cost"><summary>Where Claude's cost went</summary><div class="fold">
+        <p class="note" id="cost-note"></p>
+        <div class="chart" id="chart-sankey" style="height: 420px" role="img" aria-label="Claude cost in the last 30 days, from model to kind of token. The table below has the figures."></div>
+        <div class="tbl-wrap"><table class="tbl" id="tbl-sankey"></table></div>
+      </div></details>
+      <details id="fold-rounds"><summary>Rounds per task</summary><div class="fold">
+        <p class="note" id="cycles-copy"></p>
+        <ul class="legend" id="cycles-legend" style="margin-top: 0"></ul>
         <div class="pairs" id="cycles-pairs"></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="wrap spread" id="days" aria-labelledby="days-h">
-    <div class="spread-head">
-      <div>
-        <h2 id="days-h" tabindex="-1">Over time</h2>
-        <p>Claude work by day, context per reply, and cost per task by week.</p>
-      </div>
-      <button type="button" class="ins-open" data-ins="days" aria-haspopup="dialog" aria-label="Insight for Over time">Insight</button>
-    </div>
-    <div class="spread-body pair">
-      <div>
-        <p class="chart-title">Claude work per day</p>
-        <p class="chart-note">Brighter squares cost more.</p>
-        <div class="chart" id="chart-cal" style="height: 260px"></div>
-      </div>
-      <div>
-        <p class="chart-title">Context per reply</p>
-        <p class="chart-note">Average tokens each reply read. Lower is cheaper.</p>
-        <div class="chart" id="chart-ctx" style="height: 260px"></div>
-      </div>
-      <div class="pair-wide">
-        <p class="chart-title">Cost per shipped task, week by week</p>
-        <p class="chart-note">Each dot is a task, in the week it shipped. The bar is the week's median; the line is the median of the last 10 tasks.</p>
-        <div class="chart" id="chart-weekly" style="height: 320px"></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="wrap spread" id="tasks" aria-labelledby="tasks-h">
-    <div class="spread-head">
-      <div>
-        <h2 id="tasks-h" tabindex="-1">Every task</h2>
-        <p>A PR, or direct commits grouped by the issue they name. The square is the lead model.</p>
-      </div>
-    </div>
-    <div class="spread-body">
-      <div>
-        <div class="tools">
-          <input type="search" class="search" id="task-search" placeholder="Search by PR, title or model" aria-label="Search tasks">
-        </div>
-        <div class="tbl-wrap"><table class="tbl" id="tbl-tasks"></table></div>
-        <button type="button" class="more" id="task-more"></button>
-      </div>
-    </div>
-  </section>
-
-  <section class="wrap spread" id="long" aria-labelledby="long-h">
-    <div class="spread-head">
-      <div>
-        <h2 id="long-h" tabindex="-1">The long view</h2>
-        <p id="long-note"></p>
-      </div>
-      <button type="button" class="ins-open" data-ins="long" aria-haspopup="dialog" aria-label="Insight for The long view">Insight</button>
-    </div>
-    <div class="spread-body pair">
-      <div>
-        <p class="chart-title">Tokens per month, by tool</p>
-        <p class="chart-note">Every token each tool read or wrote, by month.</p>
-        <div class="chart" id="chart-history" style="height: 320px"></div>
-      </div>
-      <div>
-        <p class="chart-title">What Codex spent its tokens on</p>
-        <p class="chart-note">Auto-review is Codex Desktop checking its own actions; review is the critique Claude asks for.</p>
-        <div class="roles" id="codex-roles"></div>
-      </div>
-    </div>
-  </section>
-</main>
-
-<footer class="wrap foot" id="method">
-  <div>
-    <h2>How it's measured</h2>
-    <p>From every Claude Code, Codex and Antigravity log on this Mac, plus Claude cloud sessions, Sable's git history and GitHub. Refreshed every morning.</p>
-  </div>
-  <div>
-    <details class="numbers"><summary>Definitions</summary>
-    <dl class="defs">
+      </div></details>
+      <details id="fold-projects"><summary>By project</summary><div class="fold">
+        <p class="note" id="projects-note"></p>
+        <div class="tbl-wrap"><table class="tbl" id="tbl-projects"></table></div>
+      </div></details>
+      <details id="fold-defs"><summary>What the words mean</summary><div class="fold">
+        <dl class="defs">
       <div><dt>API-equivalent cost</dt><dd>Tokens priced at Claude API list rates: fresh input, cache writes (1.25 times input for 5 minutes, twice input for an hour), cache reads, and output including thinking.</dd></div>
       <div><dt>Cloud sessions</dt><dd>Claude Code runs in the cloud (claude.ai/code) leave no logs on the Mac. Their token counts are imported by hand from the sessions record, by day, with no task attached. So far: two sessions, 31 Oct to 8 Nov.</dd></div>
       <div><dt>Project</dt><dd>The folder a run happened in: Sable for its checkout, its worktrees and Claude's scratch folders for it, else the folder under ~/code. An Antigravity run with no folder on record is Sable's when its request names Sable, else Unknown.</dd></div>
       <div><dt>Task</dt><dd>A Sable GitHub PR. Replies on a feature branch belong to its PR. Replies on main belong to the next commit or PR command in the same session. An Antigravity call belongs to the branch or PR its own commands last named, or, for an agy --print review, to the task of the Claude Code reply that started it.</dd></div>
-      <div><dt>Lead model</dt><dd>The model that wrote most of a task's output, across Claude Code, Codex and Antigravity work other than reviews.</dd></div>
+      <div><dt>Typical cost</dt><dd>The median: half the tasks cost more, half less. One very dear task does not move it.</dd></div>
+      <div><dt>Led by</dt><dd>The model that wrote most of a task's output, across Claude Code, Codex and Antigravity work other than reviews.</dd></div>
       <div><dt>Cache rebuild</dt><dd>A reply, not a session's first, that had to write at least 50,000 tokens and half its context to the cache again. Most come after a gap of an hour or more, when the prompt cache has expired; fewer follow a compaction.</dd></div>
-      <div><dt>CI first try</dt><dd>The first commit CI ran on for that task passed.</dd></div>
-      <div><dt>Later fixed</dt><dd>A later fix commit on main, within 14 days, touched the same source files. A rough signal.</dd></div>
+      <div><dt>CI first time</dt><dd>The first commit CI ran on for that task passed.</dd></div>
+      <div><dt>Fixed later</dt><dd>A fix commit on main, within 14 days, touched the same source files. Tasks newer than that are left out, since they have had no time to need one. A rough signal.</dd></div>
       <div><dt>Gemini</dt><dd>Antigravity (agy) and the older Gemini CLI.</dd></div>
-      <div><dt>Estimated cost</dt><dd>GPT and Gemini work priced at API rates found online, marked "estimate" in the prices below. Task costs include them. Spend figures, The bill and By project are Claude only.</dd></div>
+      <div><dt>Estimated cost</dt><dd>GPT and Gemini work priced at API rates found online, marked "estimate" in the prices below. Week and task costs include them. Where Claude's cost went and By project are Claude only.</dd></div>
       <div><dt>Call</dt><dd>One model response: a reply in Claude Code, a model turn in Codex, a generation in Antigravity.</dd></div>
     </dl>
-    </details>
-    <details class="numbers prices"><summary>Prices used, US dollars per million tokens</summary>
-      <div class="tbl-wrap"><table class="tbl" id="tbl-prices"></table></div>
-    </details>
-  </div>
-</footer>
-
-<dialog class="drawer" id="insights" aria-labelledby="ins-title">
-  <div class="drawer-in">
-    <div class="drawer-head">
-      <h2 id="ins-title" tabindex="-1" autofocus>Insights</h2>
-      <button type="button" class="ins-open" id="ins-close">Close</button>
+      </div></details>
+      <details id="fold-prices"><summary>Prices used</summary><div class="fold">
+        <p class="note">US dollars per million tokens.</p>
+        <div class="tbl-wrap"><table class="tbl" id="tbl-prices"></table></div>
+      </div></details>
     </div>
-    <p class="drawer-note">What the numbers suggest, worked out each time the page loads.</p>
-    <article class="ins" id="ins-overview">
-      <a class="ins-jump" href="#overview">Overview</a>
-      <h3 id="ins-head">Waiting for the data.</h3>
-      <p id="ins-lede"></p>
-    </article>
-    <article class="ins" id="ins-models">
-      <a class="ins-jump" href="#models">The models</a>
-      <p id="models-copy">Waiting for the data.</p>
-    </article>
-    <article class="ins" id="ins-bill">
-      <a class="ins-jump" href="#bill">The bill</a>
-      <p id="bill-copy">Waiting for the data.</p>
-    </article>
-    <article class="ins" id="ins-work">
-      <a class="ins-jump" href="#work">The work</a>
-      <p id="work-copy">Not enough tasks per model to compare yet.</p>
-    </article>
-    <article class="ins" id="ins-cycles">
-      <a class="ins-jump" href="#cycles">The cycles</a>
-      <p id="cycles-copy">Waiting for the data.</p>
-    </article>
-    <article class="ins" id="ins-days">
-      <a class="ins-jump" href="#days">Over time</a>
-      <p id="days-copy">Waiting for the data.</p>
-    </article>
-    <article class="ins" id="ins-long">
-      <a class="ins-jump" href="#long">The long view</a>
-      <p id="long-copy">Waiting for the data.</p>
-    </article>
-  </div>
-</dialog>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>From every Claude Code, Codex and Antigravity log on this Mac, plus Claude cloud sessions, Sable's git history and GitHub. Refreshed every morning.</p>
+</footer>
 
 <script>
 (() => {
   const $ = (s) => document.querySelector(s);
   const cssv = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const T = {
-    ink: cssv('--ink'), surface: cssv('--surface'), hair: cssv('--hairline'), bone: cssv('--bone'),
-    ash: cssv('--ash'), dim: cssv('--dim'), spark: cssv('--spark'), ui: cssv('--ui'), display: cssv('--display'),
-  };
+  const T = { ink: cssv('--ink'), hair: cssv('--hairline'), bone: cssv('--bone'), ash: cssv('--ash'), dim: cssv('--dim'), ui: cssv('--ui') };
 
   // Model groups in their fixed palette order. Colour follows the model, never its rank.
   const GROUPS = [
     { id: 'claude-opus-5-5', name: 'Opus 5.5', color: cssv('--m-opus55') },
-    { id: 'codex', name: 'Codex', color: cssv('--m-codex') },
     { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5', color: cssv('--m-sonnet55') },
     { id: 'claude-fable-5-2', name: 'Fable 5.2', color: cssv('--m-fable52') },
-    { id: 'other', name: 'Other models', color: cssv('--m-other') },
-    // A tool, not a model, like Codex: only the waveform uses it. Antigravity runs Gemini and Claude alike,
-    // so its calls take Gemini's violet whatever the model, and no model ever maps here through groupOf.
+    { id: 'codex', name: 'Codex', color: cssv('--m-codex') },
     { id: 'agy', name: 'Antigravity', color: cssv('--m-gemini') },
+    { id: 'other', name: 'Other models', color: cssv('--m-other') },
   ];
   const GROUP = Object.fromEntries(GROUPS.map((g) => [g.id, g]));
   const groupOf = (m) => (!m ? 'other' : m.startsWith('gpt-') || m.startsWith('codex') ? 'codex'
     : m.startsWith('gemini') ? 'agy' : GROUP[m] ? m : 'other');
+  // In the waveform those two are tools; as the lead on a task they are the models that wrote it.
+  const LEAD = (id) => (id === 'codex' ? 'GPT' : id === 'agy' ? 'Gemini' : GROUP[id].name);
 
-  // Makers, for "The models" and the monthly chart: Claude in bone and OpenAI in Codex's teal, as the tools are
-  // elsewhere, and Gemini in violet. Colour here follows the maker; each model is named on its own row.
   const MAKERS = [
-    { id: 'claude', name: 'Claude', color: T.bone },
-    { id: 'openai', name: 'OpenAI', color: cssv('--m-codex') },
+    { id: 'claude', name: 'Claude', color: cssv('--m-opus55') },
+    { id: 'openai', name: 'GPT', color: cssv('--m-codex') },
     { id: 'gemini', name: 'Gemini', color: cssv('--m-gemini') },
   ];
   const MAKER = Object.fromEntries(MAKERS.map((m) => [m.id, m]));
@@ -768,26 +434,38 @@ details.numbers[open] summary { margin-bottom: 10px; }
     return r.json();
   });
 
+
   Promise.all([Promise.all(['daily', 'tasks', 'prices', 'waveform'].map(load)), load('meta').catch(() => null),
     load('insights').catch(() => null), document.fonts.ready])
     .then(([[daily, tasks, prices, wave], meta, insights]) => start({ daily, tasks, prices, wave, meta, insights }))
     .catch((err) => {
       $('#scope').textContent = 'The ledger did not load. Its data files are missing or unreadable (' + err.message + '). Ask Claude to refresh the Sable AI ledger to publish them again.';
     });
-  initInsights();
 
   // ---------------------------------------------------------------- derive
+  const addDays = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const passes = (ts) => {
+    const judged = ts.filter((t) => t.ci_first_pass === true || t.ci_first_pass === false);
+    return { n: judged.filter((t) => t.ci_first_pass).length, of: judged.length };
+  };
+  // A fix is looked for over 14 days, so a newer task has had no time to need one and would flatter whoever led it.
+  const refixed = (ts, judgedTo) => {
+    const judged = ts.filter((t) => t.rework != null && t.shipped && t.shipped <= judgedTo);
+    return { n: judged.filter((t) => t.rework > 0).length, of: judged.length };
+  };
+  // A rate from a handful of tasks says nothing: one out of one is not 100%.
+  const RATE_MIN = 5;
+  const MEDIAN_MIN = 3;
+
   function derive(D) {
     const rows = D.wave.rows;
     const firstDay = isoDay(rows[0][0]);
-    const lastDay = isoDay(rows[rows.length - 1][0]);
     const P = Object.fromEntries(D.prices.map((p) => [p.model, p]));
-    const claude = D.daily.filter((r) => r.tool === 'Claude Code' && r.day >= firstDay);
     const KINDS = ['Cache reads', '1-hour cache writes', '5-minute cache writes', 'Output and thinking', 'Fresh input'];
     const byModel = new Map();
-    for (const r of claude) {
+    for (const r of D.daily) {
       const q = P[r.model];
-      if (!q) continue;
+      if (r.tool !== 'Claude Code' || r.day < firstDay || !q) continue;
       const a = byModel.get(r.model) || [0, 0, 0, 0, 0];
       a[0] += (r.cache_read * q.cache_read) / 1e6;
       a[1] += (r.cw1h * q.cache_write_1h) / 1e6;
@@ -797,150 +475,58 @@ details.numbers[open] summary { margin-bottom: 10px; }
       byModel.set(r.model, a);
     }
     const kindTotals = KINDS.map((_, i) => sum([...byModel.values()].map((a) => a[i])));
-    const total = sum(kindTotals);
-    const context = kindTotals[0] + kindTotals[1] + kindTotals[2];
-    const writing = kindTotals[3];
-
-    const all = D.daily.filter((r) => r.tool === 'Claude Code');
-    const end = all.reduce((m, r) => (r.day > m ? r.day : m), '');
-    const week = (lo, hi) => {
-      const t = { cost: 0, replies: 0, prompt: 0 };
-      for (const r of all) {
-        const age = dayNum(end) - dayNum(r.day);
-        if (age < lo || age >= hi) continue;
-        t.cost += r.cost_usd || 0;
-        if (r.role !== 'main') continue; // one task's subagents can move the average
-        t.replies += r.replies;
-        t.prompt += r.input + r.cw5 + r.cw1h + r.cache_read;
-      }
-      t.ctx = t.replies ? t.prompt / t.replies : null;
-      return t;
-    };
-    const w0 = week(0, 7);
-    const w1 = week(7, 14);
-    const w2 = week(14, 21);
-    const w3 = week(21, 28);
 
     const tasks = D.tasks.map((t) => Object.assign({}, t, {
       // What every AI spent on it: Claude at list prices, GPT and Gemini estimated. Claude's cost alone would
       // read as a saving whenever the work moved to another AI.
       cost: t.cost_usd + (t.codex_cost_usd || 0) + (t.gemini_cost_usd || 0),
-      tokens: t.input + t.cache_write + t.cache_read + t.output + t.codex_tokens + (t.gemini_tokens || 0),
       group: t.primary_model ? groupOf(t.primary_model) : null,
     }));
-    const shipped = tasks.filter((t) => t.shipped && t.cost > 0);
-    const ci = tasks.filter((t) => t.ci_first_pass === true || t.ci_first_pass === false);
-    return {
-      firstDay, lastDay, KINDS, byModel, kindTotals, total, context, writing, w0, w1, w2, w3, tasks,
-      medianTask: median(shipped.map((t) => t.cost)), shippedN: shipped.length,
-      ciN: ci.length, ciPass: ci.filter((t) => t.ci_first_pass).length,
-    };
+
+    // Eight seven-day weeks, oldest first, ending on the last full day before the refresh.
+    const refreshed = D.meta && Date.parse(D.meta.refreshed);
+    const end = refreshed ? addDays(isoDay(refreshed / 1000), -1) : D.daily.reduce((m, r) => (r.day > m ? r.day : m), '');
+    const weeks = Array.from({ length: 8 }, (_, i) => {
+      const to = addDays(end, -7 * (7 - i)), from = addDays(to, -6);
+      const by = Object.fromEntries(MAKERS.map((m) => [m.id, 0]));
+      for (const r of D.daily) if (r.day >= from && r.day <= to) by[makerOf(r)] += r.cost_usd || r.est_cost_usd || 0;
+      return { from, to, by, total: sum(Object.values(by)), shipped: tasks.filter((t) => t.shipped && t.shipped >= from && t.shipped <= to) };
+    });
+    return { firstDay, KINDS, byModel, kindTotals, total: sum(kindTotals), tasks, weeks, judgedTo: addDays(end, -14) };
   }
 
   // ---------------------------------------------------------------- start
-  const charts = [];
   function start(D) {
     const S = derive(D);
-    const ratio = S.writing ? S.context / S.writing : 0;
-    const r = Math.round(ratio);
-    $('#ins-head').textContent = ratio >= 1.5
-      ? 'Context cost ' + (r <= 12 ? NUMBER_WORDS[r] : r) + ' times what the models wrote.'
-      : 'Context cost about as much as what the models wrote.';
-    $('#ins-lede').replaceChildren(
-      el('b', null, F.usd0(S.total)), ' of Claude work at API prices in the last 30 days: ',
-      el('b', null, F.usd0(S.kindTotals[0])), ' re-reading context, ',
-      el('b', null, F.usd0(S.kindTotals[1] + S.kindTotals[2])), ' storing it in the cache and ',
-      el('b', null, F.usd0(S.writing)), ' on what the models wrote. Every reply re-reads everything its session carries, so the biggest lever is scope: one task per session, and a fresh start rather than a cold resume of a big session.'
-    );
-    const lastCall = D.wave.rows[D.wave.rows.length - 1][0];
     const when = (ms) => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     const refreshed = D.meta && Date.parse(D.meta.refreshed);
     $('#scope').replaceChildren(
-      'Claude Code, Codex and Antigravity on this Mac, at API prices: value used, not money spent. ',
-      ...(refreshed ? [el('b', 'stamp', 'Updated ' + when(refreshed) + '.'), ' '] : []),
-      'Latest activity ' + when(lastCall * 1000) + '.'
+      'Everything Claude, GPT and Gemini did, at API prices: value used, not money spent.',
+      ...(refreshed ? [' ', el('b', null, 'Updated ' + when(refreshed) + '.')] : [])
     );
-
-    // figures
-    const change = S.w1.cost ? S.w0.cost / S.w1.cost - 1 : null;
-    odometer($('#fig-total'), F.usd0(S.total));
-    $('#fig-total-label').textContent = 'Claude cost, last 30 days';
-    $('#fig-total-note').textContent = F.usd0(S.kindTotals[0]) + ' reading context, ' + F.usd0(S.kindTotals[1] + S.kindTotals[2])
-      + ' caching it, ' + F.usd0(S.writing) + ' output.';
-    odometer($('#fig-week'), F.usd(S.w0.cost));
-    $('#fig-week-note').textContent = change == null ? 'Nothing the week before.'
-      : Math.abs(Math.round(change * 100)) + '% ' + (change < 0 ? 'less' : 'more') + ' than the week before.'
-      + (S.w2.cost && S.w3.cost ? ' The two before: ' + F.usd0(S.w2.cost) + ' and ' + F.usd0(S.w3.cost) + '.' : '');
-    odometer($('#fig-task'), F.usd(S.medianTask));
-    $('#fig-task-note').textContent = S.shippedN + ' tasks, GPT and Gemini work estimated.';
-    odometer($('#fig-ctx'), F.big(S.w0.ctx));
-    $('#fig-ctx-note').textContent = 'Main sessions. ' + (S.w1.ctx ? F.big(S.w1.ctx) + ' the week before. ' : '') + 'Lower is cheaper.';
-
-    // readings for the Insights drawer
-    $('#bill-copy').replaceChildren(
-      'Of ', el('b', null, F.usd0(S.total)), ' in the last 30 days, reading from the cache took ',
-      el('b', null, F.usd0(S.kindTotals[0])), ' and writing to it took ', el('b', null, F.usd0(S.kindTotals[1] + S.kindTotals[2])), '.'
-    );
-    modelsCopy(D, S);
-    workCopy(S);
-    daysCopy(D, S);
-    longCopy(D, S);
-
+    week(S);
+    minis(S);
+    tips(D);
     initWave(D, S);
-    charts.push(modelMix(D, S), sankey(S), swarm(S), calendar(D, S), contextLine(D, S), weekly(S), monthly(D, S));
-    modelTable(D, S);
-    byType(S);
-    cycles(S);
-    taskTable(S);
-    codexRoles(D);
-    priceTable(D);
-    projectTable(D);
-    tipsList(D);
-    charts.push(timeline(D));
-    charts.push(perTask(S));
-    charts.push(gemini(D, S));
+    whichAI(S);
+    shippedList(S);
+    folds(D, S);
 
     let pending = 0;
     window.addEventListener('resize', () => {
       cancelAnimationFrame(pending);
       pending = requestAnimationFrame(() => {
-        charts.forEach((c) => c && c.resize());
+        if (S.sankey) S.sankey.resize();
         sizeWave();
         drawWave();
       });
     });
   }
 
-  // ---------------------------------------------------------------- insights drawer
-  // Opened from the masthead (top of the list) or from a section's own button (that section's reading).
-  function initInsights() {
-    const dlg = $('#insights');
-    const open = (key) => {
-      if (!dlg.open) dlg.showModal();
-      const item = key && document.getElementById('ins-' + key);
-      if (item) {
-        item.scrollIntoView({ block: 'start' });
-        item.classList.add('flash');
-        setTimeout(() => item.classList.remove('flash'), 700);
-      } else dlg.scrollTop = 0;
-    };
-    document.querySelectorAll('[data-ins]').forEach((b) => b.addEventListener('click', () => open(b.dataset.ins)));
-    $('#ins-close').addEventListener('click', () => dlg.close());
-    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-    dlg.querySelectorAll('.ins-jump').forEach((a) => a.addEventListener('click', (e) => {
-      e.preventDefault();
-      const target = document.querySelector(a.getAttribute('href'));
-      dlg.close();
-      if (!target) return;
-      target.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth' });
-      const h = target.querySelector('h2');
-      if (h) h.focus({ preventScroll: true });
-    }));
-  }
-
   // A rolling-digit counter. The figure is readable at rest; motion only spins the reels into place.
   function odometer(target, text) {
     target.setAttribute('aria-label', text);
+    target.setAttribute('role', 'img');
     const box = el('span', 'odo');
     box.setAttribute('aria-hidden', 'true');
     const reels = [];
@@ -955,13 +541,113 @@ details.numbers[open] summary { margin-bottom: 10px; }
       } else box.appendChild(el('span', null, ch));
     }
     target.replaceChildren(box);
-    if (REDUCED || !window.gsap) {
-      reels.forEach(([reel, d]) => { reel.style.transform = 'translateY(' + -((10 + d) * 5) + '%)'; });
-      return;
+    const land = () => reels.forEach(([reel, d]) => { reel.style.transform = 'translateY(' + -(10 + d) * 5 + '%)'; });
+    if (REDUCED) { land(); return; }
+    reels.forEach(([reel, d]) => { reel.style.transform = 'translateY(' + -((d + 3) % 10) * 5 + '%)'; });
+    requestAnimationFrame(() => requestAnimationFrame(land));
+  }
+
+  // ---------------------------------------------------------------- this week
+  const span = (w) => {
+    const a = F.day(w.from), b = F.day(w.to);
+    return (a.split(' ')[1] === b.split(' ')[1] ? a.split(' ')[0] : a) + ' to ' + b;
+  };
+  const change = (a, b) => (b ? Math.round(100 * (a / b - 1)) : null);
+
+  function week(S) {
+    const W = S.weeks, now = W[7], was = W[6];
+    odometer($('#wk-num'), F.usd0(now.total));
+    const ch = change(now.total, was.total);
+    const top = W.slice(0, 7).reduce((m, w) => (w.total > m.total ? w : m));
+    $('#wk-line').textContent = 'in the last 7 days' + (ch == null ? '.' : Math.abs(ch) < 1 ? ', level with the week before.'
+      : ', ' + (ch > 0 ? 'up ' : 'down ') + Math.abs(ch) + '% on the week before.')
+      + (top.total > now.total ? ' The dearest of the last eight weeks was ' + F.usd0(top.total) + '.' : ' The dearest of the last eight weeks.');
+
+    const max = Math.max(...W.map((w) => w.total)) || 1;
+    const step = [10, 25, 50, 100, 250, 500, 1000].find((s) => max / s <= 3.2) || Math.ceil(max / 3);
+    const scale = max * 1.13; // room for the figure on the tallest bar
+    const grid = [];
+    for (let v = step; v <= max; v += step) {
+      const g = el('div', 'grid');
+      g.style.bottom = (v / scale) * 100 + '%';
+      g.appendChild(el('span', null, '$' + v));
+      g.setAttribute('aria-hidden', 'true');
+      grid.push(g);
     }
-    reels.forEach(([reel, d], i) => {
-      gsap.fromTo(reel, { yPercent: -((d + 3) % 10) * 5 }, { yPercent: -(10 + d) * 5, duration: 1.6 + i * 0.12, ease: 'expo.out', delay: 0.2 });
+    const bars = W.map((w, i) => {
+      const b = el('button', 'week');
+      b.type = 'button';
+      b.dataset.week = w.to;
+      b.setAttribute('aria-label', span(w) + ': ' + F.usd0(w.total) + '. ' + MAKERS.map((m) => m.name + ' ' + F.usd0(w.by[m.id])).join(', '));
+      b.append(el('b', null, i === 7 || w === top ? F.usd0(w.total) : ''));
+      [...MAKERS].reverse().forEach((m) => {
+        if (w.by[m.id] / scale < 0.004) return;
+        const s = el('span', 'seg-bar');
+        s.style.height = (w.by[m.id] / scale) * 100 + '%';
+        s.style.background = m.color;
+        b.appendChild(s);
+      });
+      b.addEventListener('click', () => pick(i));
+      return b;
     });
+    $('#wk-bars').replaceChildren(...grid, ...bars);
+    $('#wk-days').replaceChildren(...W.map((w) => el('span', null, F.day(w.to))));
+    function pick(i) {
+      bars.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
+      $('#wk-legend').replaceChildren(el('li', 'when', span(W[i]) + (i === 7 ? '' : ', ' + F.usd0(W[i].total))), ...MAKERS.map((m) => {
+        const li = el('li'), v = W[i].by[m.id], c = i ? change(v, W[i - 1].by[m.id]) : null;
+        li.append(swatch(m.color), m.name + (m.id === 'claude' ? '' : ' (est.)') + ' ', el('b', null, F.usd0(v)));
+        if (c != null && Math.abs(c) >= 1 && W[i - 1].by[m.id] >= 5) li.append((c > 0 ? ' up ' : ' down ') + Math.abs(c) + '%');
+        return li;
+      }));
+    }
+    pick(7);
+  }
+
+  function minis(S) {
+    const W = S.weeks, spend = (w) => w.shipped.filter((t) => t.cost > 0).map((t) => t.cost);
+    const recent = passes(W.slice(4).flatMap((w) => w.shipped)), earlier = passes(W.slice(0, 4).flatMap((w) => w.shipped));
+    const rate = (p) => (p.of >= RATE_MIN ? p.n / p.of : null);
+    const mini = (num, label, note, vals, say) => {
+      const box = el('div', 'mini');
+      const spark = el('div', 'spark');
+      const max = Math.max(...vals.filter((v) => v != null), 0) || 1;
+      spark.setAttribute('role', 'img');
+      spark.setAttribute('aria-label', 'Last eight weeks: ' + vals.map((v) => (v == null ? 'none' : say(v))).join(', '));
+      vals.forEach((v, i) => {
+        const bar = el('i', v == null ? 'none' : null);
+        if (v != null) bar.style.height = Math.max(2, (v / max) * 34) + 'px';
+        bar.title = span(W[i]) + ': ' + (v == null ? 'too few to say' : say(v));
+        spark.appendChild(bar);
+      });
+      box.append(el('p', 'mini-num', num), spark, el('p', 'mini-label', label), el('p', 'note', note));
+      return box;
+    };
+    const typical = (w) => (spend(w).length >= MEDIAN_MIN ? median(spend(w)) : null);
+    const m0 = typical(W[7]), m1 = typical(W[6]);
+    $('#minis').replaceChildren(
+      mini(String(W[7].shipped.length), 'Tasks shipped', W[6].shipped.length + ' the week before.', W.map((w) => w.shipped.length), String),
+      mini(F.usd(m0), 'Typical cost per task', 'Every AI counted. ' + (m1 == null ? 'Too few the week before to say.' : F.usd(m1) + ' the week before.'), W.map(typical), F.usd),
+      mini(F.pct(rate(recent)), 'Passed CI first time', recent.n + ' of ' + recent.of + ' in four weeks' + (rate(earlier) == null ? '.' : ', ' + F.pct(rate(earlier)) + ' in the four before.'),
+        W.map((w) => rate(passes(w.shipped))), F.pct)
+    );
+  }
+
+  // ---------------------------------------------------------------- do this
+  const TIPS_SHOWN = 3;
+  function tips(D) {
+    const items = (D.insights && D.insights.items) || [];
+    const card = (i) => {
+      const li = el('li', 'tip');
+      li.append(el('p', 'tip-title', i.title), el('p', 'tip-detail', i.detail));
+      return li;
+    };
+    const shown = items.filter((i) => i.kind === 'tip').slice(0, TIPS_SHOWN);
+    $('#tips-list').replaceChildren(...(shown.length ? shown.map(card) : [el('li', 'tip-detail', 'Nothing stands out this week.')]));
+    const rest = items.filter((i) => !shown.includes(i));
+    $('#fold-noticed').hidden = !rest.length;
+    $('#noticed').replaceChildren(...rest.map(card));
+    if (D.insights && D.insights.through) $('#noticed-note').textContent = 'Worked out from your usage up to ' + F.day(D.insights.through) + '.';
   }
 
   // ---------------------------------------------------------------- waveform
@@ -1030,9 +716,18 @@ details.numbers[open] summary { margin-bottom: 10px; }
       setHover(Math.max(0, Math.min(n - 1, i)));
     });
 
-    if (REDUCED || !window.gsap) { wave.p = 1; drawWave(); return; }
+    if (REDUCED) { wave.p = 1; drawWave(); return; }
+    // Draws itself once, when it first comes into view.
     wave.p = 0;
-    gsap.to(wave, { p: 1, duration: 2.4, ease: 'power3.inOut', delay: 0.25, onUpdate: drawWave });
+    drawWave();
+    const seen = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      seen.disconnect();
+      const t0 = performance.now(), ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+      const step = (t) => { const x = Math.min(1, (t - t0) / 1800); wave.p = ease(x); drawWave(); if (x < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    }, { threshold: 0.25 });
+    seen.observe(c);
   }
 
   function sizeWave() {
@@ -1185,6 +880,156 @@ details.numbers[open] summary { margin-bottom: 10px; }
     tip.style.top = '8px';
   }
 
+
+  // ---------------------------------------------------------------- which AI for what
+  const KIND_VIEWS = [['All work', null], ['Features', ['feat']], ['Fixes', ['fix']], ['Other', ['chore', 'docs', 'test', 'refactor', 'other', 'perf', 'ci', 'build', 'style', 'revert']]];
+  const SIZE_VIEWS = [['Any size', null], ['Small, medium', ['S', 'M']], ['Large', ['L', 'XL']]];
+  function segmented(box, labels, onPick) {
+    const buttons = labels.map((label, i) => {
+      const b = el('button', null, label);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(i === 0));
+      b.addEventListener('click', () => {
+        buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        onPick(i);
+      });
+      return b;
+    });
+    box.replaceChildren(...buttons);
+    return buttons;
+  }
+  function whichAI(S) {
+    const state = { kind: 0, size: 0 };
+    const shipped = S.tasks.filter((t) => t.shipped && t.cost > 0 && t.group && t.group !== 'other');
+    const ids = GROUPS.map((g) => g.id).filter((id) => shipped.some((t) => t.group === id));
+    const head = el('thead'), body = el('tbody'), hr = el('tr');
+    [['Led by'], ['Tasks', 'num'], ['Typical cost', 'num', 'Median per task: Claude at list prices, GPT and Gemini estimated. Blank below 3 tasks'],
+      ['CI first time', 'num', 'Share of its tasks whose first CI run passed. Blank below 5 tasks'],
+      ['Fixed later', 'num', 'Share of its tasks where a fix on main touched the same files within 14 days. Leaves out tasks newer than that. Blank below 5 tasks']].forEach(([h, c, tip]) => {
+      const th = el('th', c, h);
+      th.scope = 'col';
+      if (tip) th.title = tip;
+      hr.appendChild(th);
+    });
+    head.appendChild(hr);
+    $('#tbl-ais').replaceChildren(head, body);
+
+    function show() {
+      const kinds = KIND_VIEWS[state.kind][1], sizes = SIZE_VIEWS[state.size][1];
+      const rows = ids.map((id) => {
+        const ts = shipped.filter((t) => t.group === id && (!kinds || kinds.includes(t.type || 'other')) && (!sizes || sizes.includes(t.size)));
+        const ci = passes(ts), fix = refixed(ts, S.judgedTo);
+        return { id, name: LEAD(id), n: ts.length, med: ts.length >= MEDIAN_MIN ? median(ts.map((t) => t.cost)) : null, ci, fix,
+          ciRate: ci.of >= RATE_MIN ? ci.n / ci.of : null, fixRate: fix.of >= RATE_MIN ? fix.n / fix.of : null };
+      });
+      // Only rows with five or more tasks can be called best at anything.
+      const best = (key, sign) => rows.filter((r) => r.n >= RATE_MIN && r[key] != null).sort((a, b) => sign * (a[key] - b[key]))[0];
+      const cheap = best('med', 1), ci = best('ciRate', -1), fix = best('fixRate', 1);
+      const cell = (text, none, isBest, tip) => {
+        const td = el('td', 'num' + (none ? ' none' : isBest ? ' best' : ''), text);
+        if (tip) td.title = tip;
+        return td;
+      };
+      body.replaceChildren(...rows.map((r) => {
+        const tr = el('tr'), who = el('td'), w = el('span', 'who');
+        w.append(swatch(GROUP[r.id].color), r.name);
+        who.appendChild(w);
+        tr.append(who, cell(String(r.n), !r.n),
+          cell(r.med == null ? '—' : F.usd(r.med), r.med == null, r === cheap),
+          cell(r.ciRate == null ? '—' : F.pct(r.ciRate), r.ciRate == null, r === ci, r.ci.n + ' of ' + r.ci.of + ' tasks'),
+          cell(r.fixRate == null ? '—' : F.pct(r.fixRate), r.fixRate == null, r === fix, r.fix.n + ' of ' + r.fix.of + ' tasks'));
+        return tr;
+      }));
+      const parts = [];
+      if (cheap) parts.push(cheap.name + ' is the cheapest at ' + F.usd(cheap.med) + ' a task.');
+      if (ci) parts.push((ci === cheap ? 'It also passes' : ci.name + ' passes') + ' CI first time most often, ' + ci.ci.n + ' of ' + ci.ci.of + '.');
+      if (fix) parts.push((fix === cheap && fix === ci ? 'It needs' : fix.name + (fix.id === 'agy' || fix.id === 'codex' ? "'s work needs" : ' needs')) + ' fixing later least, ' + fix.fix.n + ' of ' + fix.fix.of + '.');
+      $('#ais-find').textContent = parts.join(' ') || 'Too few tasks here to compare.';
+      $('#ais-note').textContent = !state.kind && !state.size ? 'They did different kinds of work, so filter to compare like with like.'
+        : 'Blank means too few tasks to say.';
+    }
+    segmented($('#ais-kind'), KIND_VIEWS.map((v) => v[0]), (i) => { state.kind = i; show(); });
+    segmented($('#ais-size'), SIZE_VIEWS.map((v) => v[0]), (i) => { state.size = i; show(); });
+    show();
+  }
+
+  // ---------------------------------------------------------------- what shipped
+  const KIND_NAMES = { feat: 'Feature', fix: 'Fix', refactor: 'Refactor', test: 'Tests', docs: 'Docs', chore: 'Chore', perf: 'Speed', ci: 'CI', build: 'Build', style: 'Style', revert: 'Revert' };
+  const SHIP_SHOWN = 8;
+  // "feat(radar): prepare a show pack (#12)" reads better as "Prepare a show pack", with the kind beside it.
+  const plain = (title) => cap(title.replace(/^[a-z]+(\([^)]*\))?!?:\s*/, '').replace(/\s*\(#\d+\)$/, ''));
+  function shippedList(S) {
+    const at = (t) => t.shipped_at || t.shipped || t.started || '';
+    const done = S.tasks.filter((t) => t.shipped).sort((a, b) => at(b).localeCompare(at(a)));
+    const not = S.tasks.filter((t) => !t.shipped && t.cost > 0).sort((a, b) => b.cost - a.cost);
+    const state = { view: 0, all: false };
+    const worth = sum(not.map((t) => t.cost)), big = not[0];
+    $('#ship-find').textContent = not.length + ' tasks haven\'t shipped, ' + F.usd0(worth) + ' of work'
+      + (big && big.cost > worth / 3 ? '. ' + (big.cost > worth / 2 ? 'Over half' : 'Over a third') + ' is one branch, ' + big.title + '.' : '.');
+    const row = (t) => {
+      const li = el('li'), what = el('span', 'what'), meta = el('span', 'meta');
+      const s = swatch(t.group ? GROUP[t.group].color : T.dim);
+      if (t.url) {
+        const a = el('a', null, plain(t.title));
+        a.href = t.url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        what.appendChild(a);
+      } else what.textContent = t.kind === 'Branch' ? t.title : plain(t.title);
+      const ref = t.kind === 'Commit' ? 'Commit' : t.kind === 'Branch' ? 'Branch' : t.task;
+      meta.append(el('span', null, ref), el('span', null, KIND_NAMES[t.type] || 'Other'), el('span', null, t.group ? (t.group === 'other' ? modelName(t.primary_model) : LEAD(t.group)) : 'No lead'),
+        el('span', null, F.day(t.shipped || t.started)));
+      const cost = el('span', 'cost', t.cost > 0 ? F.usd(t.cost) : '—');
+      cost.title = 'Claude ' + F.usd(t.cost_usd) + ', GPT and Gemini about ' + F.usd(t.cost - t.cost_usd);
+      li.append(s, what, cost, meta);
+      return li;
+    };
+    const more = $('#ship-more'), search = $('#ship-search');
+    function show() {
+      const q = search.value.trim().toLowerCase();
+      const pool = q ? [...done, ...not] : state.view ? not : done;
+      const hits = pool.filter((t) => !q || [t.task, t.title, t.type, KIND_NAMES[t.type], t.group && LEAD(t.group), t.primary_model && modelName(t.primary_model)].some((v) => v && String(v).toLowerCase().includes(q)));
+      const rows = state.all || q ? hits : hits.slice(0, SHIP_SHOWN);
+      $('#ship-list').replaceChildren(...(rows.length ? rows.map(row) : [(() => { const li = el('li'); li.append(el('span', 'empty', 'No task matches. Try a PR number, a word from its title, or an AI.')); return li; })()]));
+      more.hidden = !!q || hits.length <= SHIP_SHOWN;
+      more.textContent = state.all ? 'Show the first ' + SHIP_SHOWN : 'Show all ' + hits.length;
+    }
+    segmented($('#ship-view'), ['Shipped', 'Not shipped'], (i) => { state.view = i; state.all = false; search.value = ''; show(); });
+    search.addEventListener('input', show);
+    more.addEventListener('click', () => { state.all = !state.all; show(); });
+    show();
+  }
+
+  // ---------------------------------------------------------------- more detail
+  // The chart library draws one fold, so it loads when that fold first opens: a closed fold has no width to draw into.
+  const ECHARTS = 'https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js';
+  const script = (src) => new Promise((ok, no) => {
+    const s = el('script');
+    s.src = src;
+    s.onload = ok;
+    s.onerror = () => no(new Error('the chart library did not load'));
+    document.head.appendChild(s);
+  });
+  function folds(D, S) {
+    const once = (id, build) => {
+      const d = $(id);
+      let built = false;
+      d.addEventListener('toggle', () => { if (d.open && !built) { built = true; build(); } });
+    };
+    once('#fold-cost', () => {
+      const write = S.kindTotals[1] + S.kindTotals[2];
+      $('#cost-note').textContent = F.usd0(S.total) + ' of Claude in the last 30 days: ' + F.usd0(S.kindTotals[0]) + ' re-reading context, ' + F.usd0(write)
+        + ' storing it in the cache and ' + F.usd0(S.kindTotals[3]) + ' on what the models wrote. Models under $1 are left out.';
+      script(ECHARTS).then(() => { S.sankey = sankey(S); }).catch(() => {
+        $('#chart-sankey').style.height = 'auto';
+        $('#chart-sankey').textContent = 'The chart needs a connection the first time. Close and reopen the page when you have one.';
+      });
+    });
+    once('#fold-rounds', () => cycles(S));
+    once('#fold-projects', () => projectTable(D));
+    once('#fold-prices', () => priceTable(D));
+  }
+
   // ---------------------------------------------------------------- ECharts shared styling
   const TIP = {
     confine: true, backgroundColor: '#1d1a17', borderColor: '#35312b', borderWidth: 1, padding: [8, 12],
@@ -1199,117 +1044,8 @@ details.numbers[open] summary { margin-bottom: 10px; }
   };
   const base = () => ({ animation: !REDUCED, animationDuration: 1100, animationEasing: 'cubicOut', textStyle: TEXT, backgroundColor: 'transparent' });
 
-  // ---------------------------------------------------------------- the models (donut + a bar per model)
-  // Every model's total for a measure and period, biggest first, with the tools that ran it.
-  function modelTotals(D, S, measure, period) {
-    const by = new Map();
-    for (const r of D.daily) {
-      if (period !== 'all' && (r.day < S.firstDay || r.day > S.lastDay)) continue;
-      const v = measure === 'calls' ? r.replies : tokensOf(r);
-      if (!v) continue;
-      const m = by.get(r.model) || { id: r.model, maker: makerOf(r), v: 0, tokens: 0, calls: 0, tools: new Set() };
-      m.v += v;
-      m.tokens += tokensOf(r);
-      m.calls += r.replies;
-      m.tools.add(r.tool);
-      by.set(r.model, m);
-    }
-    const list = [...by.values()].sort((a, b) => b.v - a.v);
-    const total = sum(list.map((m) => m.v));
-    const makers = MAKERS.map((k) => Object.assign({}, k, { v: sum(list.filter((m) => m.maker === k.id).map((m) => m.v)) }))
-      .filter((k) => k.v > 0);
-    return { list, total, makers };
-  }
 
-  function modelMix(D, S) {
-    const state = { measure: 'tokens', period: '30' };
-    const chart = make('chart-makers');
-    const narrow = () => window.innerWidth < 640;
-    const draw = () => {
-      const { list, total, makers } = modelTotals(D, S, state.measure, state.period);
-      const calls = state.measure === 'calls';
-      const unit = calls ? 'calls' : 'tokens';
-      const amount = (v) => (calls ? F.int(v) : F.big(v));
-      chart.setOption(Object.assign(base(), {
-        tooltip: Object.assign({}, TIP, {
-          trigger: 'item',
-          formatter: (p) => esc(p.name) + ' models<br><b>' + F.share(p.value / total) + '</b> of ' + unit + ', ' + amount(p.value),
-        }),
-        series: [{
-          type: 'pie', radius: narrow() ? ['44%', '63%'] : ['56%', '80%'], center: ['50%', '50%'],
-          startAngle: 90, minAngle: 2, avoidLabelOverlap: true,
-          itemStyle: { borderColor: T.ink, borderWidth: 2, borderRadius: 3 },
-          emphasis: { scale: true, scaleSize: 4 },
-          label: {
-            formatter: (p) => '{n|' + p.name + '}\n{v|' + F.share(p.value / total) + '}',
-            rich: {
-              n: { color: '#efe9dc', fontFamily: 'Archivo, sans-serif', fontSize: 13, lineHeight: 17 },
-              v: { color: '#a8a294', fontFamily: 'Archivo, sans-serif', fontSize: 12, lineHeight: 15 },
-            },
-          },
-          labelLine: { length: 8, length2: 10, lineStyle: { color: '#6f6a60' } },
-          data: makers.map((k) => ({ name: k.name, value: k.v, itemStyle: { color: k.color } })),
-        }],
-      }));
-      $('#chart-makers').setAttribute('aria-label', 'Share of ' + unit + ' by maker: '
-        + listed(makers.map((k) => k.name + ' ' + F.share(k.v / total))) + '.');
-      $('#mix-total').textContent = amount(total);
-      $('#mix-unit').textContent = unit + (state.period === 'all' ? ', all kept logs' : ', last 30 days');
-
-      const max = list.length ? list[0].v : 1;
-      $('#mix-list').replaceChildren(...list.map((m) => {
-        const row = el('div', 'mix-row');
-        const name = el('span', 'mix-name', modelName(m.id));
-        name.appendChild(el('small', null, MAKER[m.maker].name + ', in ' + listed([...m.tools])));
-        const track = el('span', 'track');
-        const bar = el('i');
-        bar.style.width = (m.v / max) * 100 + '%';
-        bar.style.background = MAKER[m.maker].color;
-        track.appendChild(bar);
-        row.title = modelName(m.id) + ': ' + F.int(m.tokens) + ' tokens in ' + F.int(m.calls) + ' calls';
-        row.append(name, track, el('span', 'share', F.share(m.v / total)), el('span', 'amt', amount(m.v)));
-        return row;
-      }));
-      $('#mix-note').textContent = (calls ? 'Share of all model calls.' : 'Share of every token read and written, cache included.')
-        + (state.period === 'all' ? ' Claude Code\'s logs start later than Codex\'s, so Claude is understated.' : '');
-    };
-    document.querySelectorAll('#models .seg button').forEach((b) => b.addEventListener('click', () => {
-      const key = b.dataset.measure ? 'measure' : 'period';
-      state[key] = b.dataset[key];
-      b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      draw();
-    }));
-    draw();
-    // the ring's size depends on the width, so redraw when the layout switches
-    let wasNarrow = narrow();
-    window.addEventListener('resize', () => {
-      if (narrow() !== wasNarrow) {
-        wasNarrow = narrow();
-        draw();
-      }
-    });
-    return chart;
-  }
-
-  function modelsCopy(D, S) {
-    const tok = modelTotals(D, S, 'tokens', '30');
-    const calls = modelTotals(D, S, 'calls', '30');
-    if (!tok.total) return;
-    const share = (t, id) => {
-      const k = t.makers.find((x) => x.id === id);
-      return k ? k.v / t.total : 0;
-    };
-    const b = (v) => el('b', null, F.share(v));
-    const top = tok.list[0];
-    const copy = ['Over the last 30 days, Claude models read and wrote ', b(share(tok, 'claude')), ' of the tokens, OpenAI\'s ',
-      b(share(tok, 'openai')), ' and Gemini ', b(share(tok, 'gemini')), '. ',
-      modelName(top.id) + ' did the most on its own, with ', b(top.v / tok.total), '. '];
-    const gt = share(tok, 'gemini'), gc = share(calls, 'gemini');
-    if (gc > 2 * gt) copy.push('Gemini made ', b(gc), ' of the calls, more than its share of tokens, because most Antigravity runs were one-off reviews that read little context.');
-    $('#models-copy').replaceChildren(...copy);
-  }
-
-  // ---------------------------------------------------------------- the bill (sankey)
+  // ---------------------------------------------------------------- where Claude's cost went (sankey)
   function sankey(S) {
     // Models under 3% of the bill fold into one node, so small labels don't pile up.
     const folded = new Map();
@@ -1371,180 +1107,8 @@ details.numbers[open] summary { margin-bottom: 10px; }
     return chart;
   }
 
-  // ---------------------------------------------------------------- the work (beeswarm)
-  function swarm(S) {
-    const led = S.tasks.filter((t) => t.group && t.tokens > 0);
-    const cats = GROUPS.filter((g) => led.some((t) => t.group === g.id));
-    const node = $('#chart-swarm');
-    const rowH = 76;
-    node.style.height = cats.length * rowH + 64 + 'px';
-    const chart = make('chart-swarm');
-    const xs = led.map((t) => t.tokens);
-    const lo = Math.pow(10, Math.floor(Math.log10(Math.min(...xs))));
-    const hi = Math.pow(10, Math.ceil(Math.log10(Math.max(...xs))));
-    chart.setOption(Object.assign(base(), {
-      grid: { left: 92, right: 16, top: 8, bottom: 40 },
-      tooltip: Object.assign({}, TIP, {
-        trigger: 'item',
-        formatter: (p) => {
-          const t = p.data.task;
-          return '<div style="max-width:260px;white-space:normal"><b>' + esc(t.task) + '</b> ' + esc(t.title) + '</div>'
-            + '<div style="color:#a8a294;margin-top:4px">' + F.big(t.tokens) + ' tokens, ' + F.usd(t.cost) + '<br>'
-            + t.prompts + ' prompts, ' + (t.lines == null ? 'size unknown' : F.int(t.lines) + ' lines changed') + '</div>';
-        },
-      }),
-      xAxis: {
-        type: 'log', logBase: 10, min: lo, max: hi,
-        axisLine: { show: false }, axisTick: { show: false },
-        splitLine: { lineStyle: { color: '#35312b', width: 1 } },
-        axisLabel: Object.assign({}, AXIS_LABEL, { formatter: (v) => F.big(v) }),
-      },
-      yAxis: {
-        type: 'category', data: cats.map((g) => g.name), inverse: true,
-        jitter: rowH * 0.9, jitterOverlap: false, jitterMargin: 2,
-        axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false },
-        axisLabel: { color: '#efe9dc', fontFamily: 'Archivo, sans-serif', fontSize: 13, margin: 14 },
-      },
-      series: cats.map((g) => ({
-        type: 'scatter', name: g.name, symbolSize: 10,
-        itemStyle: { color: g.color, borderColor: '#131110', borderWidth: 2, opacity: 0.95 },
-        emphasis: { scale: 1.7, itemStyle: { borderColor: '#efe9dc' } },
-        data: led.filter((t) => t.group === g.id).map((t) => ({ value: [t.tokens, g.name], task: t })),
-      })),
-    }));
-    return chart;
-  }
 
-  function modelTable(D, S) {
-    const reuse = new Map();
-    for (const r of D.daily) {
-      if (r.tool !== 'Codex' && r.tool !== 'Claude Code') continue;
-      const g = r.tool === 'Codex' ? 'codex' : groupOf(r.model);
-      const a = reuse.get(g) || { read: 0, write: 0 };
-      a.read += r.cache_read;
-      a.write += r.cw5 + r.cw1h;
-      reuse.set(g, a);
-    }
-    const cols = [
-      ['Lead model', null],
-      ['Tasks', 'num'],
-      ['Cost per task', 'num', 'Median cost of the tasks this model led: Claude at list prices, GPT and Gemini estimated'],
-      ['Tokens per task', 'num opt', 'Median tokens read and written per task, Claude Code and Codex together'],
-      ['Prompts per task', 'num opt', 'Median number of messages you typed per task'],
-      ['CI first try', 'num', 'Share of its tasks whose first CI run passed. Blank below 5 tasks'],
-      ['Later fixed', 'num opt', 'Share of its shipped tasks where a fix commit on main touched the same source files within 14 days. Blank below 5 tasks'],
-      ['Reads per write', 'num opt', 'Cached tokens read for every token written to the cache, across all its replies. Higher means the cache paid off more'],
-    ];
-    const thead = el('thead');
-    const hr = el('tr');
-    cols.forEach(([h, c, tip]) => {
-      const th = el('th', c, h);
-      if (tip) th.title = tip;
-      hr.appendChild(th);
-    });
-    thead.appendChild(hr);
-    const tbody = el('tbody');
-    // A rate from a handful of tasks says nothing: one out of one is not 100%.
-    const rate = (c, of, hit) => {
-      const td = el('td', c, of.length >= 5 ? F.pct(of.filter(hit).length / of.length) : '—');
-      td.title = of.length ? of.filter(hit).length + ' of ' + of.length + ' tasks' : 'No tasks to judge by';
-      return td;
-    };
-    for (const g of GROUPS) {
-      const led = S.tasks.filter((t) => t.group === g.id);
-      if (!led.length) continue;
-      const ci = led.filter((t) => t.ci_first_pass === true || t.ci_first_pass === false);
-      const done = led.filter((t) => t.rework != null);
-      const ru = reuse.get(g.id);
-      const tr = el('tr', led.length < 5 ? 'faded' : null);
-      const who = el('td');
-      const w = el('span', 'who');
-      w.append(swatch(g.color), g.name);
-      who.appendChild(w);
-      tr.append(
-        who,
-        el('td', 'num', String(led.length)),
-        el('td', 'num', F.usd(median(led.map((t) => t.cost)))),
-        el('td', 'num opt', F.big(median(led.map((t) => t.tokens)))),
-        el('td', 'num opt', String(median(led.map((t) => t.prompts)))),
-        rate('num', ci, (t) => t.ci_first_pass),
-        rate('num opt', done, (t) => t.rework > 0),
-        el('td', 'num opt', ru && ru.write ? Math.round(ru.read / ru.write) + '×' : '—')
-      );
-      tbody.appendChild(tr);
-    }
-    $('#tbl-models').replaceChildren(thead, tbody);
-  }
-
-  // The two Claude models that led at least 5 tasks each, most tasks first.
-  const KIND_NAMES = { feat: 'Features', fix: 'Fixes', refactor: 'Refactors', test: 'Tests', docs: 'Docs', chore: 'Chores', perf: 'Performance', ci: 'CI', build: 'Build', style: 'Style', revert: 'Reverts', other: 'Other' };
-  function topTwo(S) {
-    return GROUPS.filter((g) => g.id.startsWith('claude-'))
-      .map((g) => ({ g, led: S.tasks.filter((t) => t.group === g.id && t.cost > 0) }))
-      .filter((x) => x.led.length >= 5)
-      .sort((a, b) => b.led.length - a.led.length)
-      .slice(0, 2);
-  }
-
-  function workCopy(S) {
-    const pair = topTwo(S);
-    if (pair.length < 2) return;
-    const stat = (x) => {
-      const ci = x.led.filter((t) => t.ci_first_pass === true || t.ci_first_pass === false);
-      return { name: x.g.name, n: x.led.length, med: median(x.led.map((t) => t.cost)), ci: ci.filter((t) => t.ci_first_pass).length + ' of ' + ci.length };
-    };
-    let [a, b] = pair.map(stat);
-    if (a.med > b.med) [a, b] = [b, a];
-    $('#work-copy').replaceChildren(
-      el('b', null, a.name), ' led ' + a.n + ' tasks at a median of ', el('b', null, F.usd(a.med)), ' each. ',
-      el('b', null, b.name), ' led ' + b.n + ' at ', el('b', null, F.usd(b.med)),
-      b.med < a.med * 1.1 ? ', about the same. ' : ', ' + (b.med / a.med).toFixed(1) + ' times as much. ',
-      'CI passed first time on ' + a.ci + ' and ' + b.ci + '. ',
-      'They did different kinds of work, so compare like with like in The same kind of work.'
-    );
-  }
-
-  function byType(S) {
-    const pair = topTwo(S);
-    if (pair.length < 2) return;
-    const types = new Map();
-    for (const x of pair) {
-      for (const t of x.led) {
-        const k = t.type || 'other';
-        if (!types.has(k)) types.set(k, new Map());
-        const m = types.get(k);
-        if (!m.has(x.g.id)) m.set(x.g.id, []);
-        m.get(x.g.id).push(t.cost);
-      }
-    }
-    const count = (m) => sum([...m.values()].map((v) => v.length));
-    const rows = [...types.entries()].sort((p, q) => count(q[1]) - count(p[1]));
-    const thead = el('thead');
-    const hr = el('tr');
-    hr.appendChild(el('th', null, 'Kind of work'));
-    pair.forEach((x) => {
-      const th = el('th', 'num');
-      const w = el('span', 'who');
-      w.append(swatch(x.g.color), x.g.name);
-      th.appendChild(w);
-      hr.appendChild(th);
-    });
-    thead.appendChild(hr);
-    const tbody = el('tbody');
-    rows.forEach(([k, m]) => {
-      const tr = el('tr');
-      tr.appendChild(el('td', null, KIND_NAMES[k] || k));
-      pair.forEach((x) => {
-        const v = m.get(x.g.id);
-        tr.appendChild(el('td', 'num', v ? F.usd(median(v)) + ' (' + v.length + ')' : '—'));
-      });
-      tbody.appendChild(tr);
-    });
-    $('#tbl-bytype').replaceChildren(thead, tbody);
-    $('#bytype-block').hidden = false;
-  }
-
-  // ---------------------------------------------------------------- the cycles
+  // ---------------------------------------------------------------- rounds per task
   const CYCLE_METRICS = [
     { key: 'prompts', label: 'Prompts you typed' },
     { key: 'test_runs', label: 'Test runs' },
@@ -1558,30 +1122,16 @@ details.numbers[open] summary { margin-bottom: 10px; }
     const v = xs.filter((x) => x != null);
     return v.length ? sum(v) / v.length : null;
   };
+
   function cycles(S) {
-    const all = S.tasks;
-    const ci = all.filter((t) => t.ci_cycles > 0);
-    const ciRuns = sum(ci.map((t) => t.ci_cycles));
-    const ciFails = sum(ci.map((t) => t.ci_failures || 0));
-    const perTask = F.one(ci.length ? ciRuns / ci.length : null);
-    const pair = topTwo(S);
-    const copy = [
-      'On average CI ran ', el('b', null, perTask), (perTask === '1' ? ' time' : ' times') + ' per task and failed ',
-      el('b', null, String(ciFails)), ' of ' + ciRuns + ' runs, so the loops happen before you push: ',
-      el('b', null, F.one(mean(all.map((t) => t.test_runs)))), ' test runs, ',
-      el('b', null, F.one(mean(all.map((t) => t.review_runs)))), ' review rounds (runs of codex exec or agy --print) and ',
-      el('b', null, F.one(mean(all.map((t) => t.prompts)))), ' prompts per task.',
-    ];
-    if (pair.length === 2) {
-      const [a, b] = pair.map((x) => ({ name: x.g.name, tests: mean(x.led.map((t) => t.test_runs)) }));
-      copy.push(' ' + a.name + ' ran ' + F.one(a.tests) + ' test runs per task and ' + b.name + ' ran ' + F.one(b.tests) + '.');
-    }
-    $('#cycles-copy').replaceChildren(...copy);
+    const ci = S.tasks.filter((t) => t.ci_cycles > 0);
+    const runs = sum(ci.map((t) => t.ci_cycles)), fails = sum(ci.map((t) => t.ci_failures || 0));
+    // The two Claude models that led at least 5 tasks each, most tasks first.
+    const pair = GROUPS.filter((g) => g.id.startsWith('claude-')).map((g) => ({ g, led: S.tasks.filter((t) => t.group === g.id && t.cost > 0) }))
+      .filter((x) => x.led.length >= RATE_MIN).sort((a, b) => b.led.length - a.led.length).slice(0, 2);
+    $('#cycles-copy').textContent = 'CI failed ' + fails + ' of ' + runs + ' runs, so most rounds happen before you push. Averages for the two Claude models that led the most; each row has its own scale.';
     const box = $('#cycles-pairs');
-    if (pair.length < 2) {
-      box.textContent = 'Not enough tasks per model to compare yet.';
-      return;
-    }
+    if (pair.length < 2) { box.textContent = 'Not enough tasks per model to compare yet.'; return; }
     $('#cycles-legend').replaceChildren(...pair.map((x) => {
       const li = el('li');
       li.append(swatch(x.g.color), x.g.name + ', ' + x.led.length + ' tasks');
@@ -1590,1131 +1140,19 @@ details.numbers[open] summary { margin-bottom: 10px; }
     box.replaceChildren(...CYCLE_METRICS.map((m) => {
       const vals = pair.map((x) => mean(x.led.map((t) => t[m.key])));
       const max = Math.max(0, ...vals.filter((v) => v != null)) || 1;
-      const row = el('div', 'pair-row');
-      const label = el('div', 'pair-label', m.label);
+      const row = el('div', 'pair-row'), label = el('div', 'pair-label', m.label), bars = el('div', 'pair-bars');
       if (m.note) label.appendChild(el('small', null, m.note));
-      const bars = el('div', 'pair-bars');
       pair.forEach((x, i) => {
-        const v = vals[i];
-        const shown = m.key === 'active_minutes' ? F.int(v) : F.one(v);
-        const b = el('div', 'pair-bar');
-        b.title = x.g.name + ': ' + shown + ' ' + m.label.toLowerCase() + ' per task';
-        const track = el('span', 'track');
-        const bar = el('i');
-        bar.style.width = (v ? (v / max) * 100 : 0) + '%';
+        const b = el('div', 'pair-bar'), track = el('span', 'track'), bar = el('i');
+        bar.style.width = (vals[i] ? (vals[i] / max) * 100 : 0) + '%';
         bar.style.background = x.g.color;
         track.appendChild(bar);
-        b.append(track, el('span', null, shown));
+        b.append(track, el('span', null, m.key === 'active_minutes' ? F.int(vals[i]) : F.one(vals[i])));
         bars.appendChild(b);
       });
       row.append(label, bars);
       return row;
     }));
-  }
-
-  // ---------------------------------------------------------------- average cost per shipped task, by lead model
-  function perTask(S) {
-    const VIEWS = [['all', 'All tasks', null], ['small', 'Small and medium', ['S', 'M']], ['large', 'Large', ['L', 'XL']]];
-    const MIN = 3;
-    // A task's cost: Claude at list prices, plus Codex and Antigravity work on it at estimated GPT and Gemini rates.
-    const est = (t) => (t.codex_cost_usd || 0) + (t.gemini_cost_usd || 0);
-    const shipped = S.tasks.filter((t) => t.shipped && t.primary_model && t.cost > 0);
-    if (!shipped.length) return null;
-    const FG = '#efe9dc', BG = '#131110', EST = '#8a8478';
-    const past = (r) => r.med > r.avg; // the median tick sits past the bar's end, so the figure goes after it
-    const chart = make('chart-pertask');
-    const rowsFor = (keep) => {
-      const by = new Map();
-      for (const t of shipped) {
-        if (keep && !keep.includes(t.size)) continue;
-        if (!by.has(t.primary_model)) by.set(t.primary_model, []);
-        by.get(t.primary_model).push(t);
-      }
-      return [...by].map(([m, ts]) => {
-        const c = ts.map((t) => t.cost), n = ts.length;
-        const claude = sum(ts.map((t) => t.cost_usd)) / n, other = sum(ts.map(est)) / n;
-        return { m, name: modelName(m), n, claude, other, avg: claude + other, med: median(c), total: sum(c), ok: n >= MIN };
-      }).sort((a, b) => (b.ok - a.ok) || a.avg - b.avg);
-    };
-    function show(key) {
-      const [, label, keep] = VIEWS.find((v) => v[0] === key);
-      const every = rowsFor(keep);
-      const rows = every.filter((r) => r.ok);
-      const top = rows.slice().sort((a, b) => b.n - a.n)[0];
-      const lo = rows[0], hi = rows[rows.length - 1];
-      $('#pertask-note').textContent = top
-        ? top.name + ' led the most (' + top.n + ') at ' + F.usd(top.avg) + ' a task'
-          + (rows.length > 1 && lo === top ? ', the cheapest' : rows.length > 1 && hi === top ? ', the dearest' : '') + '.'
-          + (rows.length > 1 && lo !== top ? ' Cheapest: ' + lo.name + ', ' + F.usd(lo.avg) + '.' : '')
-          + (rows.length > 1 && hi !== top ? ' Dearest: ' + hi.name + ', ' + F.usd(hi.avg) + '.' : '')
-        : 'Too few tasks per model to compare.';
-      $('#chart-pertask').style.height = (rows.length * 46 + 68) + 'px';
-      chart.resize();
-      chart.setOption(Object.assign(base(), {
-        grid: { left: 8, right: 64, top: 36, bottom: 24, containLabel: true },
-        tooltip: Object.assign({}, TIP, {
-          trigger: 'item',
-          formatter: (p) => {
-            const r = rows[p.dataIndex];
-            return '<b>' + r.name + '</b>, ' + label.toLowerCase() + '<br>Average <b>' + F.usd(r.avg) + '</b>, median ' + F.usd(r.med)
-              + '<br>Claude ' + F.usd(r.claude) + ', GPT and Gemini about ' + F.usd(r.other) + ' a task'
-              + '<br>' + r.n + ' tasks, ' + F.usd(r.total) + ' in all';
-          },
-        }),
-        xAxis: { type: 'value', axisLabel: Object.assign({}, AXIS_LABEL, { formatter: (v) => '$' + v }), splitLine: { lineStyle: { color: '#35312b', opacity: 0.6 } } },
-        yAxis: {
-          type: 'category', inverse: true, data: rows.map((r) => r.name), axisTick: { show: false }, axisLine: { show: false },
-          axisLabel: { formatter: (v, i) => '{m|' + v + '}\n{n|' + rows[i].n + (rows[i].n === 1 ? ' task' : ' tasks') + '}',
-            rich: { m: { color: FG, fontFamily: 'Archivo, sans-serif', fontSize: 13, fontWeight: 500 }, n: { color: '#6f6a60', fontFamily: 'Archivo, sans-serif', fontSize: 11, padding: [3, 0, 0, 0] } } },
-        },
-        legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, itemGap: 16, selectedMode: false,
-          data: ['Claude, at list prices', 'GPT and Gemini, estimated'], textStyle: { color: '#a8a294', fontFamily: 'Archivo, sans-serif', fontSize: 12 } },
-        series: [
-          { name: 'Claude, at list prices', type: 'bar', stack: 'cost', barWidth: 18, itemStyle: { color: FG },
-            data: rows.map((r) => ({ value: r.claude, itemStyle: { borderRadius: r.other > 0.005 ? 0 : [0, 3, 3, 0] } })) },
-          { name: 'GPT and Gemini, estimated', type: 'bar', stack: 'cost', barWidth: 18, itemStyle: { color: EST },
-            data: rows.map((r) => ({ value: r.other, itemStyle: { borderRadius: [0, 3, 3, 0] } })),
-            label: { show: true, position: 'right', formatter: (p) => (past(rows[p.dataIndex]) ? '' : F.usd(rows[p.dataIndex].avg)), color: FG, fontFamily: 'Archivo, sans-serif', fontSize: 12 } },
-          { type: 'scatter', data: rows.map((r) => r.med),
-            label: { show: true, position: 'right', formatter: (p) => (past(rows[p.dataIndex]) ? F.usd(rows[p.dataIndex].avg) : ''), color: FG, fontFamily: 'Archivo, sans-serif', fontSize: 12 }, symbol: 'rect', symbolSize: [3, 18], z: 5, silent: true,
-            itemStyle: { color: BG, borderColor: FG, borderWidth: 1 } },
-        ],
-      }), true);
-    }
-    const seg = $('#pertask-view');
-    seg.replaceChildren(...VIEWS.map(([key, label]) => {
-      const b = el('button', null, label);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', key === 'all');
-      b.addEventListener('click', () => {
-        seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
-        show(key);
-      });
-      return b;
-    }));
-    $('#pertask').hidden = false;
-    show('all');
-    return chart;
-  }
-
-
-  // ---------------------------------------------------------------- where Gemini is used
-  function gemini(D, S) {
-    const rows = D.daily.filter((r) => r.model.startsWith('gemini'));
-    if (!rows.length) return null;
-    const tok = (r) => r.input + r.cw5 + r.cw1h + r.cache_read + r.output;
-    const JOBS = [
-      { id: 'plan', name: 'Planning', color: cssv('--m-gemini') },
-      { id: 'execute', name: 'Carrying out', color: '#c9bff5' },
-      { id: 'single', name: 'Building alone', color: '#6a5bbf' },
-      { id: 'review', name: 'Reviewing', color: '#6f6a60' },
-    ];
-    const jobOf = (r) => (r.role === 'review' ? 'review' : r.mode === 'plan' || r.mode === 'execute' ? r.mode : 'single');
-
-    // Tokens per week by job, from the first week with a twentieth of the busiest week's tokens.
-    const cell = new Map();
-    for (const r of rows) {
-      const k = monday(r.day) + '|' + jobOf(r);
-      cell.set(k, (cell.get(k) || 0) + tok(r));
-    }
-    const weeks = [...new Set(rows.map((r) => monday(r.day)))].sort();
-    const weekTotal = (w) => sum(JOBS.map((j) => cell.get(w + '|' + j.id) || 0));
-    const busiest = Math.max(...weeks.map(weekTotal));
-    weeks.splice(0, Math.max(0, weeks.findIndex((w) => weekTotal(w) >= busiest / 20)));
-    const chart = make('chart-gem');
-    chart.setOption(Object.assign(base(), {
-      grid: { left: 52, right: 16, top: window.innerWidth < 640 ? 56 : 36, bottom: 36 },
-      legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, itemGap: 16, textStyle: { color: '#a8a294', fontFamily: 'Archivo, sans-serif', fontSize: 12 } },
-      tooltip: Object.assign({}, TIP, {
-        trigger: 'axis', axisPointer: { type: 'shadow' },
-        formatter: (ps) => {
-          const all = weekTotal(weeks[ps[0].dataIndex]) || 1;
-          return '<b>' + esc(ps[0].axisValue) + '</b>, ' + F.big(all) + ' Gemini tokens'
-            + ps.slice().reverse().filter((p) => p.value).map((p) => '<br>' + p.marker + esc(p.seriesName) + ' ' + F.big(p.value) + ' (' + F.pct(p.value / all) + ')').join('');
-        },
-      }),
-      xAxis: { type: 'category', data: weeks.map((w) => 'w/c ' + F.day(w)), axisLine: { lineStyle: { color: '#35312b' } }, axisTick: { show: false }, axisLabel: AXIS_LABEL },
-      yAxis: { type: 'value', splitNumber: 4, axisLine: { show: false }, axisTick: { show: false }, axisLabel: Object.assign({}, AXIS_LABEL, { formatter: (v) => F.big(v) }), splitLine: { lineStyle: { color: '#35312b' } } },
-      series: JOBS.slice().reverse().map((j, i) => ({
-        type: 'bar', name: j.name, stack: 'job', barMaxWidth: 36,
-        itemStyle: { color: j.color, borderColor: '#131110', borderWidth: 1, borderRadius: i === JOBS.length - 1 ? [3, 3, 0, 0] : 0 },
-        data: weeks.map((w) => cell.get(w + '|' + j.id) || 0),
-      })),
-    }));
-
-    // Rows under half a percent are folded into one, so the list stays readable.
-    const bars = (id, entries, others) => {
-      const total = sum(entries.map((e) => e[1])) || 1;
-      const big = entries.filter((e) => e[1] / total >= 0.005).sort((x, y) => y[1] - x[1]);
-      const rest = sum(entries.filter((e) => e[1] > 0 && e[1] / total < 0.005).map((e) => e[1]));
-      if (rest) big.push([others, rest]);
-      const max = Math.max(...big.map((e) => e[1]), 1);
-      $(id).replaceChildren(...big.map(([name, v]) => {
-        const row = el('div', 'role');
-        const track = el('div');
-        const bar = el('div', 'role-bar');
-        bar.style.width = (v / max) * 100 + '%';
-        track.appendChild(bar);
-        const val = el('span', 'role-val', v / total < 0.01 ? 'under 1%' : F.pct(v / total));
-        val.title = F.big(v) + ' tokens';
-        row.append(el('span', null, name), track, val);
-        return row;
-      }));
-    };
-    const byModel = new Map();
-    for (const r of rows) byModel.set(r.model, (byModel.get(r.model) || 0) + tok(r));
-    bars('#gem-models', [...byModel].map(([m, v]) => [modelName(m), v]), 'Other models');
-
-    const gemTok = (t) => (t.gemini_tokens || 0) + (t.gemini_review_tokens || 0);
-    const worked = S.tasks.filter((t) => gemTok(t) > 0);
-    const kinds = new Map();
-    for (const t of worked) {
-      const k = t.type || 'other';
-      const a = kinds.get(k) || [0, 0];
-      a[0] += gemTok(t);
-      a[1] += 1;
-      kinds.set(k, a);
-    }
-    bars('#gem-kinds', [...kinds].map(([k, [v, n]]) => [(k === 'other' ? 'Unlabelled' : KIND_NAMES[k] || cap(k)) + ' (' + n + ')', v]), 'Other kinds');
-
-    const top = worked.slice().sort((a, b) => gemTok(b) - gemTok(a)).slice(0, 8);
-    $('#gem-tasks').replaceChildren(...top.map((t) => {
-      const li = el('li');
-      const did = t.gemini_tokens >= t.gemini_review_tokens ? (groupOf(t.primary_model) === 'agy' ? 'Led' : 'Helped build') : 'Reviewed';
-      // The feature in plain words: no "feat(scope):" prefix and no PR number.
-      const plain = (t.title || t.task).replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, '').replace(/\s*\(#\d+[^)]*\)\s*$/, '');
-      li.append(el('span', 't', cap(plain)),
-        el('span', 'm', did + ', ' + F.big(gemTok(t)) + ' tokens' + (t.state === 'merged' ? '' : t.state ? ', ' + t.state : '')));
-      return li;
-    }));
-
-    // The words: how big a share, where, and how it changed.
-    const recent = (r) => r.day >= S.firstDay;
-    const allRecent = sum(D.daily.filter(recent).map(tok)) || 1;
-    const gemRecent = rows.filter(recent);
-    const gemRecentTok = sum(gemRecent.map(tok)) || 1;
-    const sable = gemRecent.filter((r) => r.project === 'Sable');
-    const sableTok = sum(sable.map(tok));
-    const led = S.tasks.filter((t) => t.shipped && t.primary_model && groupOf(t.primary_model) === 'agy');
-    const reviewed = worked.filter((t) => t.gemini_review_tokens > 0);
-    const copy = ['Since ' + F.day(S.firstDay) + ', Gemini used ', el('b', null, F.big(gemRecentTok)), ' tokens, ',
-      el('b', null, F.pct(gemRecentTok / allRecent)), ' of the total',
-      sableTok / gemRecentTok >= 0.995 ? ', almost all on Sable. ' : ', ' + F.pct(sableTok / gemRecentTok) + ' on Sable. '];
-    if (worked.length) {
-      copy.push('It led ' + plural(led.length, 'shipped task', 'shipped tasks') + ' and reviewed ' + plural(reviewed.length, 'task', 'tasks') + '. ');
-    }
-    const two = rows.filter((r) => r.mode === 'plan' || r.mode === 'execute');
-    if (two.length) {
-      const from = two.reduce((a, r) => (r.day < a ? r.day : a), two[0].day);
-      const after = rows.filter((r) => r.day >= from), afterTok = sum(after.map(tok)) || 1;
-      copy.push('Antigravity\'s two-model mode has taken ', el('b', null, F.pct(sum(two.map(tok)) / afterTok)),
-        ' of Gemini\'s tokens since it started on ' + F.day(from) + '.');
-    }
-    $('#gem-copy').replaceChildren(...copy);
-    $('#gemini').hidden = false;
-    return chart;
-  }
-
-  // ---------------------------------------------------------------- cost per shipped task, week by week
-  const monday = (iso) => {
-    const d = new Date(iso + 'T12:00:00');
-    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    return isoDay(d.getTime() / 1000);
-  };
-  // Shipped tasks with a cost, grouped by the Monday of the week they shipped, oldest first.
-  // From the start of continuous Claude Code logs, not the 30-day window, so this history keeps growing.
-  function shippedWeeks(S) {
-    const shipped = S.tasks.filter((t) => t.shipped && t.shipped >= CLAUDE_LOGS_FROM && t.cost > 0);
-    const weeks = [...new Set(shipped.map((t) => monday(t.shipped)))].sort();
-    return { shipped, weeks, byWeek: new Map(weeks.map((w) => [w, shipped.filter((t) => monday(t.shipped) === w)])) };
-  }
-  // After each task ships, the median cost of the n most recent shipped tasks, so it starts at the nth.
-  // Needs every task's ship time (shipped_at): ordering by ship day alone leaves same-day tasks in no order.
-  const ROLL_N = 10;
-  function rollingMedian(tasks, n) {
-    if (!tasks.every((t) => t.shipped_at)) return [];
-    const order = tasks.slice().sort((a, b) => a.shipped_at.localeCompare(b.shipped_at));
-    return order.slice(n - 1).map((t, i) => ({ task: t, value: median(order.slice(i, i + n).map((x) => x.cost)) }));
-  }
-
-  function daysCopy(D, S) {
-    const byDay = new Map();
-    for (const r of D.daily) {
-      if (r.tool !== 'Claude Code' || r.day < S.firstDay || r.day > S.lastDay) continue;
-      byDay.set(r.day, (byDay.get(r.day) || 0) + (r.cost_usd || 0));
-    }
-    const span = dayNum(S.lastDay) - dayNum(S.firstDay) + 1;
-    const worked = [...byDay.values()].filter((v) => v > 0).length;
-    const copy = ['Claude Code worked on ', el('b', null, String(worked)), ' of the last ' + span + ' days. '];
-    const top = [...byDay.entries()].sort((a, b) => b[1] - a[1])[0];
-    if (top) copy.push('The busiest was ' + F.dayLong(top[0]) + ', at ', el('b', null, F.usd(top[1])), '. ');
-    // The trend line's first and latest points: weekly medians swing with how many tasks shipped.
-    const roll = rollingMedian(shippedWeeks(S).shipped, ROLL_N);
-    if (roll.length >= 2) {
-      const a = roll[0], b = roll[roll.length - 1];
-      copy.push('The median cost of the last ' + ROLL_N + ' shipped tasks was ', el('b', null, F.usd(a.value)), ' on ' + F.day(a.task.shipped) + ' and ',
-        el('b', null, F.usd(b.value)), ' on ' + F.day(b.task.shipped) + '.');
-    }
-    $('#days-copy').replaceChildren(...copy);
-  }
-
-  function longCopy(D, S) {
-    const tok = (r) => r.input + r.cw5 + r.cw1h + r.cache_read + r.output;
-    const names = { agent: 'agent work', 'auto-review': 'auto-review', review: 'review' };
-    const roles = new Map();
-    let claude = 0, codexSince = 0, codexFrom = null, gemini = 0;
-    for (const r of D.daily) {
-      if (r.tool === 'Codex') {
-        roles.set(r.role, (roles.get(r.role) || 0) + tok(r));
-        if (r.day >= S.firstDay) codexSince += tok(r);
-        if (!codexFrom || r.day < codexFrom) codexFrom = r.day;
-      } else if (r.tool === 'Claude Code' && r.day >= S.firstDay) claude += tok(r);
-      else if (GEMINI_TOOLS.includes(r.tool) && r.day >= S.firstDay) gemini += tok(r);
-    }
-    const copy = ['Since ' + F.day(S.firstDay) + ', Claude Code read and wrote ', el('b', null, F.big(claude)), ' tokens, Codex ',
-      el('b', null, F.big(codexSince)), ' and Antigravity ', el('b', null, F.big(gemini)),
-      ', so Codex was ' + F.pct(codexSince / ((claude + codexSince + gemini) || 1)) + ' of the total. '];
-    const all = sum([...roles.values()]);
-    if (all) {
-      const parts = [...roles.entries()].sort((a, b) => b[1] - a[1]).map(([k, v], i) => (names[k] || k) + (i ? ' ' : ' took ') + F.pct(v / all));
-      const list = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0];
-      copy.push('Of everything Codex used since ' + F.day(codexFrom) + ', ' + list + '.');
-    }
-    $('#long-copy').replaceChildren(...copy);
-  }
-
-  function weekly(S) {
-    const { shipped, weeks, byWeek } = shippedWeeks(S);
-    const cat = (w) => 'w/c ' + F.day(w);
-    const counts = new Map(weeks.map((w) => [cat(w), byWeek.get(w).length]));
-    const lead = (t) => t.group || 'other';
-    const groups = GROUPS.filter((g) => shipped.some((t) => lead(t) === g.id));
-    // The rolling line sits on a hidden value axis laid over the week bands: band i spans i - 0.5 (Monday 00:00)
-    // to i + 0.5 (the next Monday), so each point lands at the hour its task shipped.
-    const ROLL = 'Median of last ' + ROLL_N;
-    const weekPos = (t) => weeks.indexOf(monday(t.shipped)) - 0.5
-      + (Date.parse(t.shipped_at + 'Z') - Date.parse(monday(t.shipped) + 'T00:00:00Z')) / 6048e5;
-    const roll = rollingMedian(shipped, ROLL_N);
-    const narrow = window.innerWidth < 640;
-    const chart = make('chart-weekly');
-    chart.setOption(Object.assign(base(), {
-      grid: { left: 52, right: 24, top: narrow ? 68 : 40, bottom: 48 }, // the legend wraps on a phone
-      legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, itemGap: 16, textStyle: { color: '#a8a294', fontFamily: 'Archivo, sans-serif', fontSize: 12 } },
-      tooltip: Object.assign({}, TIP, {
-        trigger: 'item',
-        formatter: (p) => {
-          if (p.seriesName === 'Weekly median') return esc(p.value[0]) + '<br>Median <b>' + F.usd(p.value[1]) + '</b> across ' + counts.get(p.value[0]) + ' tasks';
-          if (p.seriesName === ROLL) return 'Median <b>' + F.usd(p.value[1]) + '</b> across the last ' + ROLL_N + ' shipped tasks'
-            + '<div style="color:#a8a294;margin-top:4px">after ' + esc(p.data.task.task) + ' shipped, ' + F.day(p.data.task.shipped) + '</div>';
-          const t = p.data.task;
-          return '<div style="max-width:260px;white-space:normal"><b>' + esc(t.task) + '</b> ' + esc(t.title) + '</div>'
-            + '<div style="color:#a8a294;margin-top:4px">' + F.usd(t.cost) + ', shipped ' + F.day(t.shipped) + '</div>';
-        },
-      }),
-      xAxis: [{
-        type: 'category', data: weeks.map(cat), jitter: 70, jitterOverlap: false, jitterMargin: 2,
-        axisLine: { lineStyle: { color: '#35312b' } }, axisTick: { show: false },
-        axisLabel: Object.assign({}, AXIS_LABEL, { lineHeight: 15, formatter: (v) => v + '\n' + counts.get(v) + (counts.get(v) === 1 ? ' task' : ' tasks') }),
-      }, { type: 'value', min: -0.5, max: weeks.length - 0.5, show: false }],
-      // No axis line or ticks: they would sit on the hidden value axis's zero, in the first week.
-      yAxis: { type: 'value', splitNumber: 4, axisLine: { show: false }, axisTick: { show: false }, axisLabel: Object.assign({}, AXIS_LABEL, { formatter: (v) => '$' + v }), splitLine: { lineStyle: { color: '#35312b' } } },
-      series: [
-        ...groups.map((g) => ({
-          type: 'scatter', name: g.name, symbolSize: 9,
-          itemStyle: { color: g.color, borderColor: '#131110', borderWidth: 2, opacity: 0.95 },
-          emphasis: { scale: 1.6, itemStyle: { borderColor: '#efe9dc' } },
-          data: shipped.filter((t) => lead(t) === g.id).map((t) => ({ value: [cat(monday(t.shipped)), t.cost], task: t })),
-        })),
-        {
-          // On a phone a week is ~50px wide: a shorter bar, and its figure moves to the tooltip.
-          type: 'line', name: 'Weekly median', z: 5, symbol: 'rect', symbolSize: [narrow ? 24 : 46, 3], showSymbol: true,
-          lineStyle: { opacity: 0 }, itemStyle: { color: '#efe9dc' },
-          label: { show: !narrow, position: 'right', distance: 6, color: '#efe9dc', fontFamily: 'Archivo, sans-serif', fontSize: 11,
-            textBorderColor: '#131110', textBorderWidth: 3, formatter: (p) => F.usd(p.value[1]) },
-          data: weeks.map((w) => [cat(w), Math.round(median(byWeek.get(w).map((t) => t.cost)) * 100) / 100]),
-        },
-        {
-          // Each value holds until the next task ships, hence the steps.
-          type: 'line', name: ROLL, xAxisIndex: 1, z: 4, step: 'end', symbol: 'circle', symbolSize: 7, showSymbol: true,
-          lineStyle: { color: '#efe9dc', width: 1.5, opacity: 0.7, join: 'round' },
-          itemStyle: { color: '#efe9dc', opacity: 0 }, emphasis: { itemStyle: { opacity: 1 } },
-          data: roll.map((r) => ({ value: [weekPos(r.task), Math.round(r.value * 100) / 100], task: r.task })),
-        },
-      ],
-    }));
-    return chart;
-  }
-
-  // ---------------------------------------------------------------- the days
-  const RAMP = ['#33201b', '#5e2a20', '#8f3526', '#c0442f', '#ec6a4b', '#ffa585'];
-  function calendar(D, S) {
-    const byDay = new Map();
-    for (const r of D.daily) {
-      if (r.tool !== 'Claude Code') continue;
-      byDay.set(r.day, (byDay.get(r.day) || 0) + (r.cost_usd || 0));
-    }
-    const start = S.firstDay;
-    const data = [...byDay.entries()].filter(([d]) => d >= start && d <= S.lastDay).map(([d, v]) => [d, Math.round(v * 100) / 100]);
-    const max = Math.max(1, ...data.map((d) => d[1]));
-    const chart = make('chart-cal');
-    chart.setOption(Object.assign(base(), {
-      tooltip: Object.assign({}, TIP, { formatter: (p) => F.dayLong(p.value[0]) + '<br><b>' + F.usd(p.value[1]) + '</b> of Claude work' }),
-      visualMap: {
-        type: 'continuous', min: 0, max, orient: 'horizontal', left: 34, bottom: 0, itemWidth: 10, itemHeight: 140,
-        calculable: false, text: [F.usd0(max), '$0'], textGap: 8, textStyle: { color: '#a8a294', fontFamily: 'Archivo, sans-serif', fontSize: 11 },
-        inRange: { color: RAMP },
-      },
-      calendar: {
-        range: [start, S.lastDay], orient: 'horizontal', top: 26, left: 34, right: 6, bottom: 48, cellSize: ['auto', 'auto'],
-        splitLine: { show: false },
-        itemStyle: { color: '#1d1a17', borderColor: '#131110', borderWidth: 3 },
-        dayLabel: { firstDay: 1, nameMap: ['S', 'M', 'T', 'W', 'T', 'F', 'S'], color: '#6f6a60', fontFamily: 'Archivo, sans-serif', fontSize: 11 },
-        monthLabel: { color: '#a8a294', fontFamily: 'Archivo, sans-serif', fontSize: 12 },
-        yearLabel: { show: false },
-      },
-      series: [{ type: 'heatmap', coordinateSystem: 'calendar', data, itemStyle: { borderColor: '#131110', borderWidth: 3, borderRadius: 3 } }],
-    }));
-    return chart;
-  }
-
-  function contextLine(D, S) {
-    const byDay = new Map();
-    for (const r of D.daily) {
-      if (r.tool !== 'Claude Code' || r.role !== 'main' || r.day < S.firstDay) continue;
-      const a = byDay.get(r.day) || { replies: 0, prompt: 0 };
-      a.replies += r.replies;
-      a.prompt += r.input + r.cw5 + r.cw1h + r.cache_read;
-      byDay.set(r.day, a);
-    }
-    // A real time axis: every calendar day is present, and days without work break the line.
-    const present = [...byDay.keys()].sort();
-    const at = (d) => Date.parse(d + 'T12:00:00');
-    const avg = (d) => (byDay.has(d) ? Math.round(byDay.get(d).prompt / byDay.get(d).replies) : null);
-    const allDays = [];
-    for (let d = new Date(at(present[0])); isoDay(d.getTime() / 1000) <= present[present.length - 1]; d.setDate(d.getDate() + 1)) {
-      allDays.push(isoDay(d.getTime() / 1000));
-    }
-    const line = allDays.map((d) => [at(d), avg(d)]);
-    const chart = make('chart-ctx');
-    chart.setOption(Object.assign(base(), {
-      grid: { left: 46, right: 10, top: 34, bottom: 28 },
-      legend: { top: 0, left: 0, itemWidth: 14, itemHeight: 8, textStyle: { color: '#a8a294', fontFamily: 'Archivo, sans-serif', fontSize: 12 }, data: ['Context per reply'] },
-      tooltip: Object.assign({}, TIP, {
-        trigger: 'axis', axisPointer: { type: 'line', lineStyle: { color: '#a8a294', width: 1 } },
-        formatter: (ps) => {
-          const d = isoDay(ps[0].value[0] / 1000);
-          const b = byDay.get(d);
-          if (!b) return F.dayLong(d) + '<br>No Claude Code work';
-          return F.dayLong(d) + '<br><b>' + F.big(avg(d)) + '</b> tokens per reply<br>' + b.replies +  ' replies';
-        },
-      }),
-      xAxis: {
-        type: 'time', splitNumber: 5, axisLine: { lineStyle: { color: '#35312b' } }, axisTick: { show: false }, splitLine: { show: false },
-        axisLabel: Object.assign({}, AXIS_LABEL, { hideOverlap: true, formatter: (v) => F.day(isoDay(v / 1000)) }),
-      },
-      yAxis: { type: 'value', splitNumber: 3, axisLabel: Object.assign({}, AXIS_LABEL, { formatter: (v) => F.big(v) }), splitLine: { lineStyle: { color: '#35312b' } } },
-      series: [
-        {
-          name: 'Context per reply', type: 'line', data: line, connectNulls: false, symbol: 'circle', symbolSize: 5, showSymbol: false,
-          lineStyle: { width: 2, color: '#efe9dc', cap: 'round', join: 'round' }, itemStyle: { color: '#efe9dc' },
-          areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(239,233,220,0.16)' }, { offset: 1, color: 'rgba(239,233,220,0)' }]) },
-        },
-      ],
-    }));
-    return chart;
-  }
-
-  // ---------------------------------------------------------------- every task
-  const taskState = { sort: 'cost', dir: -1, all: false };
-  const TASK_COLS = [
-    { key: 'task', label: 'Task', render: (t) => {
-      const s = el('span', 'code', t.kind === 'Commit' ? 'Direct commit' : t.kind === 'Branch' ? 'Unmerged branch' : t.task);
-      s.title = t.task;
-      return s;
-    }, sort: (t) => t.task },
-    { key: 'title', label: 'What changed', cls: 'title', render: (t) => {
-      const wrap = el('span', 'titled');
-      const g = GROUP[t.group || 'other'];
-      const s = swatch(g.color);
-      s.title = t.group ? 'Led by ' + g.name : 'No lead model';
-      s.setAttribute('aria-label', s.title);
-      s.setAttribute('role', 'img');
-      wrap.appendChild(s);
-      if (!t.url) wrap.appendChild(el('span', null, t.title));
-      else {
-        const a = el('a', null, t.title);
-        a.href = t.url;
-        a.target = '_blank';
-        a.rel = 'noopener';
-        wrap.appendChild(a);
-      }
-      return wrap;
-    }, sort: (t) => t.title },
-    { key: 'cost', label: 'Cost', cls: 'num', render: (t) => {
-      const w = el('span', 'costbar');
-      const bar = el('i');
-      bar.style.width = Math.min(72, Math.max(2, (t.cost / taskState.max) * 72)) + 'px';
-      bar.style.background = t.group ? GROUP[t.group].color : T.dim;
-      w.append(el('span', null, F.usd(t.cost)), bar);
-      w.title = 'Claude ' + F.usd(t.cost_usd) + ', GPT and Gemini about ' + F.usd(t.cost - t.cost_usd);
-      return w;
-    }, sort: (t) => t.cost },
-    { key: 'prompts', label: 'Prompts', cls: 'num', render: (t) => document.createTextNode(String(t.prompts)), sort: (t) => t.prompts },
-    { key: 'commits', label: 'Commits', cls: 'num opt', render: (t) => document.createTextNode(t.commits == null ? '—' : String(t.commits)), sort: (t) => (t.commits == null ? -1 : t.commits) },
-    { key: 'test_runs', label: 'Test runs', cls: 'num opt', render: (t) => document.createTextNode(t.test_runs ? t.test_runs + (t.test_failures ? ', ' + t.test_failures + ' failed' : '') : '—'), sort: (t) => t.test_runs },
-    { key: 'review_runs', label: 'Reviews', cls: 'num opt', render: (t) => document.createTextNode(t.review_runs ? String(t.review_runs) : '—'), sort: (t) => t.review_runs },
-    { key: 'ci_cycles', label: 'CI runs', cls: 'opt', render: (t) => document.createTextNode(t.ci_cycles ? t.ci_cycles + (t.ci_failures ? ', ' + t.ci_failures + ' failed' : ', passed') : '—'), sort: (t) => t.ci_cycles },
-    { key: 'shipped', label: 'Shipped', cls: 'opt', render: (t) => document.createTextNode(F.day(t.shipped)), sort: (t) => t.shipped || '' },
-  ];
-  function taskTable(S) {
-    taskState.rows = S.tasks;
-    taskState.max = Math.max(...S.tasks.filter((t) => t.shipped).map((t) => t.cost)) || 1; // a branch that never shipped can dwarf them all
-    const thead = el('thead');
-    const hr = el('tr');
-    TASK_COLS.forEach((c) => {
-      const th = el('th', c.cls || null);
-      th.dataset.key = c.key;
-      const b = el('button', null, c.label);
-      b.type = 'button';
-      b.addEventListener('click', () => {
-        if (taskState.sort === c.key) taskState.dir *= -1;
-        else { taskState.sort = c.key; taskState.dir = c.cls && c.cls.includes('num') ? -1 : 1; }
-        renderTasks();
-      });
-      th.appendChild(b);
-      hr.appendChild(th);
-    });
-    thead.appendChild(hr);
-    $('#tbl-tasks').replaceChildren(thead, el('tbody'));
-    $('#task-search').addEventListener('input', renderTasks);
-    $('#task-more').addEventListener('click', () => { taskState.all = !taskState.all; renderTasks(); });
-    renderTasks();
-  }
-  function renderTasks() {
-    const q = $('#task-search').value.trim().toLowerCase();
-    const col = TASK_COLS.find((c) => c.key === taskState.sort);
-    let rows = taskState.rows.filter((t) => !q || [t.task, t.title, t.type, t.group && GROUP[t.group].name].some((v) => v && String(v).toLowerCase().includes(q)));
-    rows = rows.slice().sort((a, b) => {
-      const x = col.sort(a);
-      const y = col.sort(b);
-      return (x < y ? -1 : x > y ? 1 : 0) * taskState.dir;
-    });
-    const total = rows.length;
-    const shown = taskState.all || q ? rows : rows.slice(0, 15);
-    const tbody = $('#tbl-tasks').tBodies[0];
-    tbody.replaceChildren(...shown.map((t) => {
-      const tr = el('tr');
-      TASK_COLS.forEach((c) => {
-        const td = el('td', c.cls || null);
-        td.appendChild(c.render(t));
-        tr.appendChild(td);
-      });
-      return tr;
-    }));
-    $('#tbl-tasks').querySelectorAll('th').forEach((th) => {
-      th.setAttribute('aria-sort', th.dataset.key === taskState.sort ? (taskState.dir < 0 ? 'descending' : 'ascending') : 'none');
-    });
-    const more = $('#task-more');
-    more.hidden = !!q || total <= 15;
-    more.textContent = taskState.all ? 'Show the top 15' : 'Show all ' + total + ' tasks';
-  }
-
-  // ---------------------------------------------------------------- the long view
-  // Monthly tokens by tool, from the per-call logs. Claude Code only from the start of its kept logs.
-  function monthly(D, S) {
-    const tools = [
-      { id: 'Claude Code', name: 'Claude Code', color: MAKER.claude.color },
-      { id: 'Codex', name: 'Codex', color: MAKER.openai.color },
-      { id: 'Gemini', name: 'Antigravity', color: MAKER.gemini.color },
-    ];
-    const by = new Map();
-    for (const r of D.daily) {
-      if (r.tool === 'Claude Code' && r.day < CLAUDE_LOGS_FROM) continue;
-      const key = (GEMINI_TOOLS.includes(r.tool) ? 'Gemini' : r.tool) + '|' + r.day.slice(0, 7);
-      by.set(key, (by.get(key) || 0) + tokensOf(r));
-    }
-    const months = [...new Set([...by.keys()].map((k) => k.split('|')[1]))].sort();
-    const codexFrom = D.daily.filter((r) => r.tool === 'Codex').map((r) => r.day).sort()[0];
-    $('#long-note').textContent = (codexFrom ? 'Codex logs go back to ' + F.day(codexFrom) + ', ' : '')
-      + 'Claude Code\'s continuous ones to ' + F.day(CLAUDE_LOGS_FROM) + '.';
-    const chart = make('chart-history');
-    chart.setOption(Object.assign(base(), {
-      grid: { left: 52, right: 8, top: 40, bottom: 28 },
-      legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, itemGap: 16, textStyle: { color: '#a8a294', fontFamily: 'Archivo, sans-serif', fontSize: 12 } },
-      tooltip: Object.assign({}, TIP, {
-        trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(239,233,220,0.05)' } },
-        valueFormatter: (v) => (v ? F.big(v) + ' tokens' : 'no kept logs'),
-      }),
-      xAxis: {
-        type: 'category', data: months.map((m) => new Date(m + '-15T12:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })),
-        axisLine: { lineStyle: { color: '#35312b' } }, axisTick: { show: false }, axisLabel: AXIS_LABEL,
-      },
-      yAxis: { type: 'value', splitNumber: 4, axisLabel: Object.assign({}, AXIS_LABEL, { formatter: (v) => F.big(v) }), splitLine: { lineStyle: { color: '#35312b' } } },
-      series: tools.map((t) => ({
-        name: t.name, type: 'bar', stack: 'tokens', barMaxWidth: 24,
-        itemStyle: { color: t.color, borderColor: '#131110', borderWidth: 1 },
-        emphasis: { focus: 'series' },
-        data: months.map((m) => by.get(t.id + '|' + m) || 0),
-      })),
-    }));
-    return chart;
-  }
-
-  function codexRoles(D) {
-    const names = { agent: 'Agent work', 'auto-review': 'Auto-review', review: 'Review' };
-    const by = new Map();
-    for (const r of D.daily) {
-      if (r.tool !== 'Codex') continue;
-      by.set(r.role, (by.get(r.role) || 0) + r.input + r.cw5 + r.cw1h + r.cache_read + r.output);
-    }
-    const total = sum([...by.values()]) || 1;
-    const max = Math.max(...by.values());
-    const rows = [...by.entries()].sort((a, b) => b[1] - a[1]);
-    $('#codex-roles').replaceChildren(...rows.map(([role, v]) => {
-      const row = el('div', 'role');
-      const track = el('div');
-      const bar = el('div', 'role-bar');
-      bar.style.width = (v / max) * 100 + '%';
-      track.appendChild(bar);
-      const val = el('span', 'role-val', F.pct(v / total));
-      val.title = F.big(v) + ' tokens';
-      row.append(el('span', null, names[role] || role), track, val);
-      return row;
-    }));
-  }
-
-  // ---------------------------------------------------------------- who worked when (Sable timeline)
-  function timeline(D) {
-    // A git graph with the AIs as branches. Main runs along the top; Claude Code, Codex and Antigravity each have
-    // a lane below. Every task is a line that forks from main, sits in the lane of the AI working on it, crosses
-    // lanes at each hand-off and joins main again where it merged. A click opens that task's relay below.
-    const W = D.wave;
-    const col = (name) => W.fields.indexOf(name);
-    const iT = col('t'), iTool = col('tool'), iRole = col('role'), iTask = col('task'), iProj = col('project'), iSess = col('session');
-    const sable = iProj < 0 ? -1 : (W.projects || []).indexOf('Sable');
-    const calls = iProj < 0 ? W.rows : W.rows.filter((r) => r[iProj] === sable);
-    if (!calls.length) return null;
-    const IDLE = 1800;
-    const TOOLS = [
-      { name: 'Claude Code', color: GROUP['claude-opus-5-5'].color },
-      { name: 'Codex', color: GROUP.codex.color },
-      { name: 'Antigravity', color: GROUP.agy.color },
-    ];
-    const FG = '#efe9dc', LINE = '#35312b', ASH = '#a8a294', BG = '#131110';
-    const info = new Map(D.tasks.map((t) => [t.task, t]));
-    const ms = (s) => s * 1000;
-    const clock = (s) => new Date(ms(s)).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    const dayOf = (s) => F.dayLong(isoDay(s));
-    const span = (s) => {
-      const m = Math.round(s / 60);
-      return m < 60 ? Math.max(1, m) + ' min' : m < 2880 ? (Math.round(m / 6) / 10) + ' hours' : Math.round(m / 1440) + ' days';
-    };
-    const sub = (html) => '<div style="color:#a8a294;margin-top:4px;max-width:280px;white-space:normal">' + html + '</div>';
-    const narrow = window.innerWidth < 640;
-
-    // A session's calls with no gap over IDLE make one stretch. Without session ids, tool and task stand in.
-    function stretches(rows) {
-      const open = new Map(), out = [];
-      for (const r of rows) {
-        const key = r[iTool] + ':' + (iSess >= 0 && r[iSess] >= 0 ? 's' + r[iSess] : 't' + r[iTask]);
-        let s = open.get(key);
-        if (!s || r[iT] - s.to > IDLE) {
-          s = { tool: r[iTool], from: r[iT], to: r[iT], n: 0, review: 0, tasks: new Map() };
-          open.set(key, s);
-          out.push(s);
-        }
-        s.to = r[iT];
-        s.n += 1;
-        s.review += r[iRole] >= 2 ? 1 : 0;
-        if (r[iTask] >= 0) s.tasks.set(r[iTask], (s.tasks.get(r[iTask]) || 0) + 1);
-      }
-      for (const s of out) {
-        s.task = s.tasks.size ? [...s.tasks].sort((a, b) => b[1] - a[1])[0][0] : -1;
-        s.reviewing = s.review * 2 > s.n;
-        s.end = Math.max(s.to, s.from + 120); // a lone call still gets two minutes' width
-      }
-      return out.sort((a, b) => a.from - b.from);
-    }
-
-    const tEnd = calls[calls.length - 1][iT];
-    const allMerges = W.merges || [];
-    const mergesOf = (k) => {
-      const name = W.tasks[k];
-      const pr = name.match(/^PR #(\d+)$/);
-      const sha = name.match(/^Commit (\w+)$/);
-      const found = pr ? allMerges.filter((m) => m[3] === +pr[1])
-        : sha ? allMerges.filter((m) => m[1].startsWith(sha[1]) || sha[1].startsWith(m[1])) : [];
-      // A PR merged into another branch never lands on main under its own number: use the PR's merge time.
-      const t = info.get(name);
-      if (pr && !found.length && t && t.shipped_at) return [[Math.round(Date.parse(t.shipped_at) / 1000), '', t.title, +pr[1], 'pr']];
-      return found;
-    };
-    // A task's stretches up to its merge, from the given calls (every Sable call by default); calls booked to it
-    // after the merge are counted, not drawn.
-    function partsOf(k, rows) {
-      const mk = mergesOf(k);
-      const every = stretches((rows || calls).filter((r) => r[iTask] === k));
-      const cutoff = mk.length ? mk[mk.length - 1][0] + 3600 : Infinity;
-      const parts = every.filter((p) => p.from <= cutoff);
-      const later = sum(every.filter((p) => p.from > cutoff).map((p) => p.n));
-      let reviewed = false;
-      for (const p of parts) {
-        p.label = p.reviewing ? 'Reviews' : reviewed ? 'Fixes' : 'Builds';
-        if (p.reviewing) reviewed = true;
-      }
-      return { parts, later, merges: mk };
-    }
-    const whoDid = (parts) => TOOLS.map((_, i) => i).filter((i) => parts.some((p) => p.tool === i)).map((i) => {
-      const ps = parts.filter((p) => p.tool === i);
-      const n = sum(ps.map((p) => p.n)), rev = sum(ps.map((p) => p.review));
-      const verb = rev === n ? 'reviewed' : rev ? 'built and reviewed' : 'built';
-      return TOOLS[i].name + ' ' + verb + ' (' + plural(n, 'call', 'calls') + ')';
-    });
-    // Every task seen in the 30 days, latest first, for the relay's picker.
-    const lastSeen = new Map();
-    for (const r of calls) if (r[iTask] >= 0) lastSeen.set(r[iTask], r[iT]);
-    const order = [...lastSeen].sort((x, y) => y[1] - x[1]).map(([k]) => k);
-
-    const dot = (fill, stroke) => {
-      const s = swatch(fill);
-      s.style.borderRadius = '50%';
-      if (stroke) { s.style.background = 'transparent'; s.style.boxShadow = 'inset 0 0 0 2px ' + stroke; }
-      return s;
-    };
-    const li = (...kids) => { const n = el('li'); n.append(...kids); return n; };
-
-    // ---- the graph, drawn for one period at a time so its lanes are only as deep as that period needs
-    const node = $('#chart-timeline');
-    const ROW_PX = narrow ? 13 : 14;
-    node.setAttribute('aria-label', 'Git graph of Sable work: each task forks from main into the lane of the AI that worked on it and joins main where it merged');
-    const chart = make('chart-timeline');
-    let lit = null, focused = false, branches = [];
-    const R = 14; // the horizontal reach of a curve between lanes, in pixels
-    const curve = (x1, y1, x2, y2, stroke, lineWidth, opacity) => ({
-      type: 'bezierCurve', silent: false,
-      shape: { x1, y1, x2, y2, cpx1: x1 + (x2 - x1) * 0.6, cpy1: y1, cpx2: x1 + (x2 - x1) * 0.4, cpy2: y2 },
-      style: { stroke, lineWidth, opacity, fill: null },
-    });
-    const capsule = (x1, x2, yy, color, hollow, opacity) => {
-      const w = Math.max(7, x2 - x1);
-      return { type: 'rect', shape: { x: x1, y: yy - 3.5, width: w, height: 7, r: 3.5 },
-        style: hollow ? { fill: BG, stroke: color, lineWidth: 1.6, opacity } : { fill: color, opacity } };
-    };
-    const branchData = () => branches.map((b, i) => ({ value: [ms(b.segs[0].from), ms(b.mergeAt || b.segs[b.segs.length - 1].to)], i }));
-
-    function draw(from, to) {
-      const win = calls.filter((r) => r[iT] >= from && r[iT] < to);
-      if (!win.length) return;
-      const all = stretches(win);
-      const t0 = win[0][iT], t1 = win[win.length - 1][iT];
-      const merges = allMerges.filter((m) => m[0] >= t0 - 86400 && m[0] <= t1 + 86400);
-
-      const tasksSeen = new Map();
-      for (const s of all) for (const [k] of s.tasks) tasksSeen.set(k, Math.max(tasksSeen.get(k) || 0, s.to));
-      const shown = [...tasksSeen].sort((x, y) => y[1] - x[1]).map(([k]) => k);
-
-      // ---- branches: one per task, cut into segments wherever the work moves to another AI
-      branches = [];
-      for (const k of shown) {
-        const { parts, merges: mk } = partsOf(k, win);
-        if (!parts.length) continue;
-        const last = mk[mk.length - 1];
-        const end = Math.max(...parts.map((p) => p.end));
-        const mergeAt = last ? Math.max(last[0], end + 60) : null;
-        const segs = [];
-        for (const p of parts) {
-          const s = segs[segs.length - 1];
-          if (s && s.tool === p.tool) s.parts.push(p);
-          else segs.push({ tool: p.tool, from: p.from, parts: [p] });
-        }
-        segs.forEach((s, i) => {
-          const own = Math.max(...s.parts.map((p) => p.end));
-          s.leave = i + 1 < segs.length ? segs[i + 1].from : mergeAt != null ? mergeAt : own;
-          s.to = Math.max(s.leave, own);
-        });
-        branches.push({ k, segs, parts, merge: last, mergeAt });
-      }
-      const loose = all.filter((s) => s.task < 0);
-
-      // Pack each lane's segments into tracks, as a git graph gives each live branch its own column.
-      const GAP = 5400;
-      const tracks = TOOLS.map(() => []);
-      branches.flatMap((b) => b.segs).sort((a, b) => a.from - b.from).forEach((s) => {
-        const ends = tracks[s.tool];
-        let i = ends.findIndex((e) => e + GAP < s.from);
-        if (i < 0) i = ends.length;
-        s.prevEnd = ends[i] == null ? -Infinity : ends[i];
-        ends[i] = s.to;
-        s.track = i;
-      });
-      // Claude Code sits above main, the others below; each lane's first track is the one nearest main.
-      let MAIN = 0.6;
-      let y = 0.2;
-      const lanes = [];
-      TOOLS.forEach((t, i) => {
-        if (i === 1) { MAIN = y + 0.9; y = MAIN + 0.9; }
-        const nT = tracks[i].length, hasLoose = loose.some((s) => s.tool === i);
-        if (!nT && !hasLoose) return;
-        const lane = { tool: i, top: y, above: i === 0 };
-        y += 0.95;
-        if (hasLoose) { lane.loose = y + 0.5; y += 1; }
-        lane.first = y + 0.5;
-        lane.n = nT;
-        y += nT + 0.35;
-        lane.bottom = y;
-        lanes[i] = lane;
-      });
-      if (MAIN < 0.9) { MAIN = 0.6; } // no Claude Code lane: main stays at the top
-      const ROWS = y;
-      const trackY = (lane, k) => (lane.above ? lane.first + lane.n - 1 - k : lane.first + k);
-      for (const b of branches) for (const s of b.segs) s.y = trackY(lanes[s.tool], s.track);
-
-      // The note: how much of the work overlapped.
-      const hours = new Map();
-      for (const r of win) {
-        const h = Math.floor(r[iT] / 3600);
-        hours.set(h, (hours.get(h) || 0) | (1 << r[iTool]));
-      }
-      const sharedHours = [...hours.values()].filter((v) => v & (v - 1)).length;
-      const perTool = TOOLS.map((_, i) => all.filter((s) => s.tool === i).length);
-      const toMain = branches.filter((b) => b.merge && b.merge[4] !== 'pr').length;
-      $('#tl-note').textContent = (isoDay(t0) === isoDay(t1) ? F.day(isoDay(t0)) : F.day(isoDay(t0)) + ' to ' + F.day(isoDay(t1))) + ': '
-        + plural(branches.length, 'task', 'tasks') + ', ' + toMain + ' merged to main. Two or more AIs were at work in '
-        + sharedHours + ' of ' + plural(hours.size, 'active hour', 'active hours') + '.';
-      $('#tl-legend').replaceChildren(
-        ...TOOLS.filter((_, i) => perTool[i]).map((t) => li(swatch(t.color), t.name)),
-        li(dot(null, ASH), 'Reviewing'),
-        li(dot(FG), 'Merged to main'),
-        li(dot(null, FG), 'Merged into another branch'),
-        (() => { const s = swatch(ASH); s.style.opacity = 0.4; return li(s, 'Not tied to a task'); })()
-      );
-
-      node.style.height = Math.round(20 + ROWS * ROW_PX + 84) + 'px';
-      chart.setOption(Object.assign(base(), {
-        animation: false,
-        grid: { left: 8, right: 8, top: 14, bottom: 84 },
-        tooltip: Object.assign({}, TIP, {
-          trigger: 'item',
-          formatter: (p) => {
-            if (p.seriesId === 'merges') {
-              const m = p.data.m;
-              return '<b>Merged to main</b> ' + dayOf(m[0]) + ', ' + clock(m[0])
-                + '<div style="max-width:280px;white-space:normal;margin-top:4px">' + esc(m[2]) + '</div>' + sub(esc(m[1]));
-            }
-            if (p.seriesId === 'loose') {
-              const s = p.data.s;
-              return '<b>Not tied to a task</b>' + sub(TOOLS[s.tool].name + ', ' + dayOf(s.from) + ' ' + clock(s.from) + ' to ' + clock(s.to)
-                + ' (' + span(s.to - s.from) + ')') + sub(s.n + (s.n === 1 ? ' call' : ' calls') + (s.reviewing ? ', reviewing' : ''));
-            }
-            if (p.seriesId !== 'branches') return '';
-            const b = branches[p.data.i];
-            const m = b.merge;
-            const end = !m ? 'Not merged'
-              : (m[4] === 'pr' ? 'PR merged into another branch ' : 'Merged to main ') + dayOf(m[0]) + ', ' + clock(m[0]);
-            return '<b>Started ' + dayOf(b.parts[0].from) + ', ' + clock(b.parts[0].from) + '</b>'
-              + sub(whoDid(b.parts).map(esc).join('<br>')) + sub(end) + sub('Click to see its relay below');
-          },
-        }),
-        xAxis: {
-          type: 'time', min: ms(t0 - 3600), max: ms(t1 + 3600), axisLine: { show: false }, axisTick: { show: false },
-          axisLabel: Object.assign({}, AXIS_LABEL, { hideOverlap: true }), splitLine: { show: true, lineStyle: { color: LINE, opacity: 0.35 } },
-        },
-        yAxis: { type: 'value', inverse: true, min: 0, max: ROWS, show: false },
-        dataZoom: [
-          { type: 'inside', filterMode: 'none', minValueSpan: 2 * 3600e3 },
-          { type: 'slider', filterMode: 'none', height: 26, bottom: 16, minValueSpan: 2 * 3600e3, borderColor: LINE, backgroundColor: 'transparent',
-            fillerColor: 'rgba(239,233,220,0.08)', handleStyle: { color: ASH, borderColor: ASH }, moveHandleStyle: { color: LINE },
-            dataBackground: { lineStyle: { opacity: 0 }, areaStyle: { opacity: 0 } }, selectedDataBackground: { lineStyle: { opacity: 0 }, areaStyle: { opacity: 0 } },
-            textStyle: { color: '#6f6a60', fontFamily: 'Archivo, sans-serif', fontSize: 11 }, labelFormatter: (v) => F.day(isoDay(v / 1000)) },
-        ],
-        series: [
-          {
-            // lane names and dividers, fixed to the left edge
-            type: 'custom', id: 'lanes', silent: true, data: [[0]], z: 1,
-            renderItem: (params, api) => {
-              const g = params.coordSys, kids = [];
-              const yM = api.coord([0, MAIN])[1];
-              kids.push({ type: 'line', shape: { x1: g.x, y1: yM, x2: g.x + g.width, y2: yM }, style: { stroke: FG, lineWidth: 2, opacity: 0.85 } });
-              kids.push({ type: 'text', x: g.x + 2, y: yM - 7, style: { text: 'main', fill: FG, font: '600 11px Archivo, sans-serif', verticalAlign: 'bottom' } });
-              for (const lane of lanes) {
-                if (!lane) continue;
-                const yT = api.coord([0, lane.above ? lane.bottom : lane.top])[1];
-                kids.push({ type: 'line', shape: { x1: g.x, y1: yT, x2: g.x + g.width, y2: yT }, style: { stroke: LINE } });
-              }
-              return { type: 'group', children: kids };
-            },
-          },
-          {
-            type: 'custom', id: 'loose', data: loose.map((s) => ({ value: [ms(s.from), ms(s.end)], s })), encode: { x: [0, 1] }, clip: true, z: 2,
-            renderItem: (params, api) => {
-              const s = loose[params.dataIndex];
-              const yy = api.coord([0, lanes[s.tool].loose])[1];
-              return capsule(api.coord([ms(s.from), 0])[0], api.coord([ms(s.end), 0])[0], yy, TOOLS[s.tool].color, false, s.reviewing ? 0.25 : 0.4);
-            },
-          },
-          {
-            type: 'custom', id: 'branches', data: branchData(), encode: { x: [0, 1] }, clip: true, z: 3,
-            renderItem: (params, api) => {
-              const b = branches[params.dataIndex];
-              const X = (t) => api.coord([ms(t), 0])[0];
-              const Y = (v) => api.coord([0, v])[1];
-              const yM = Y(MAIN);
-              const on = lit === b.k;
-              const op = focused && !on ? 0.22 : 1, lw = on ? 3 : 2;
-              const kids = [];
-              let prevY = yM, prevC = FG;
-              b.segs.forEach((s, i) => {
-                const yy = Y(s.y), c = TOOLS[s.tool].color, xs = X(s.from);
-                kids.push(curve(xs - R, prevY, xs, yy, i ? c : c, lw, op));
-                const next = b.segs[i + 1];
-                const stop = next ? X(next.from) - R : b.mergeAt != null ? X(b.mergeAt) - R : X(s.to);
-                kids.push({ type: 'line', shape: { x1: xs, y1: yy, x2: Math.max(xs, stop, X(Math.max(...s.parts.map((p) => p.end)))), y2: yy },
-                  style: { stroke: c, lineWidth: lw, opacity: op } });
-                for (const p of s.parts) kids.push(capsule(X(p.from), X(p.end), yy, c, p.reviewing, op));
-                prevY = yy;
-                prevC = c;
-              });
-              const lastSeg = b.segs[b.segs.length - 1];
-              if (b.mergeAt != null) {
-                const xm = X(b.mergeAt);
-                kids.push(curve(xm - R, prevY, xm, yM, prevC, lw, op));
-                const pr = b.merge[4] === 'pr';
-                kids.push({ type: 'circle', shape: { cx: xm, cy: yM, r: on ? 5.5 : 4.5 },
-                  style: pr ? { fill: BG, stroke: FG, lineWidth: 2, opacity: op } : { fill: FG, stroke: BG, lineWidth: 1.5, opacity: op } });
-              } else {
-                const xe = Math.max(X(lastSeg.to), X(lastSeg.from) + 7);
-                kids.push({ type: 'circle', shape: { cx: xe + 4, cy: Y(lastSeg.y), r: 3 }, style: { fill: BG, stroke: prevC, lineWidth: 1.5, opacity: op } });
-              }
-              return { type: 'group', children: kids };
-            },
-          },
-          {
-            // lane names on top of the branches, fixed to the left edge
-            type: 'custom', id: 'lane-names', silent: true, data: [[0]], z: 6,
-            renderItem: (params, api) => ({ type: 'group', children: lanes.filter(Boolean).map((lane) => ({
-              type: 'text', x: params.coordSys.x + 2, y: api.coord([0, lane.top])[1] + 4,
-              style: { text: TOOLS[lane.tool].name, fill: TOOLS[lane.tool].color, font: '600 11px Archivo, sans-serif', verticalAlign: 'top',
-                backgroundColor: BG, padding: [1, 6, 1, 0] } })) }),
-          },
-          {
-            // every commit on main; the ones a drawn task made sit under its merge dot
-            type: 'custom', id: 'merges', data: merges.map((m) => ({ value: [ms(m[0])], m })), encode: { x: 0 }, clip: true, z: 4,
-            renderItem: (params, api) => {
-              const x = api.coord([api.value(0), 0])[0], yM = api.coord([0, MAIN])[1];
-              return { type: 'circle', shape: { cx: x, cy: yM, r: 3.5 }, style: { fill: FG, stroke: BG, lineWidth: 1.5 } };
-            },
-          },
-        ],
-      }), true);
-      chart.resize();
-    }
-
-    // ---- the relay for one task
-    const relay = make('chart-relay');
-    const pick = $('#relay-pick');
-    // No PR names: a task is known by when it started and which AIs passed it along.
-    const labelOf = (k) => {
-      const { parts } = partsOf(k);
-      if (!parts.length) return 'Task';
-      const chain = [];
-      for (const p of parts) if (chain[chain.length - 1] !== p.tool) chain.push(p.tool);
-      return dayOf(parts[0].from) + ', ' + clock(parts[0].from) + ': ' + chain.map((t) => TOOLS[t].name).join(' → ');
-    };
-    const startOf = (k) => { const { parts } = partsOf(k); return parts.length ? parts[0].from : 0; };
-    pick.replaceChildren(...order.slice().sort((a, b) => startOf(b) - startOf(a)).map((k) => {
-      const o = el('option', null, labelOf(k));
-      o.value = k;
-      return o;
-    }));
-
-    function showRelay(k) {
-      const { parts, later, merges: ms_ } = partsOf(k);
-      if (!parts.length) return;
-      const lo = parts[0].from, hi = Math.max(...parts.map((p) => p.end), ...ms_.map((m) => m[0]));
-      const padT = Math.max(600, (hi - lo) * 0.05);
-      const lanes = TOOLS.map((_, i) => i).filter((i) => parts.some((p) => p.tool === i));
-      const laneOf = (tool) => lanes.indexOf(tool);
-      pick.value = String(k);
-      $('#relay-title').textContent = 'Relay: task started ' + dayOf(parts[0].from) + ', ' + clock(parts[0].from);
-      const last = ms_[ms_.length - 1];
-      const merged = !last ? ' Not merged yet.'
-        : (last[4] === 'pr' ? ' Merged into another branch ' : ' Merged to main ') + dayOf(last[0]) + ', ' + clock(last[0]) + '.';
-      $('#relay-note').textContent = whoDid(parts).join(', ') + '.' + merged
-        + (later ? ' ' + plural(later, 'later call', 'later calls') + ' left out.' : '');
-      $('#chart-relay').style.height = (lanes.length * 46 + 56) + 'px';
-      relay.resize();
-
-      const hand = [];
-      for (let i = 1; i < parts.length; i += 1) {
-        const prev = parts.slice(0, i).reverse().find((p) => p.tool !== parts[i].tool);
-        if (prev && parts[i - 1].tool !== parts[i].tool) hand.push([prev, parts[i]]);
-      }
-      const fits = (w, text) => w > text.length * 6.3 + 12;
-      relay.setOption(Object.assign(base(), {
-        animation: false,
-        grid: { left: narrow ? 8 : 104, right: narrow ? 70 : 110, top: 14, bottom: 34 },
-        tooltip: Object.assign({}, TIP, {
-          trigger: 'item',
-          formatter: (p) => {
-            if (p.seriesId === 'r-merge') return '<b>' + (p.data.m[4] === 'pr' ? 'PR merged' : 'Merged to main') + '</b> ' + dayOf(p.data.m[0]) + ', ' + clock(p.data.m[0])
-              + '<div style="max-width:280px;white-space:normal;margin-top:4px">' + esc(p.data.m[2]) + '</div>';
-            const s = p.data && p.data.s;
-            if (!s) return '';
-            return '<b>' + TOOLS[s.tool].name + '</b> ' + s.label.toLowerCase() + sub(dayOf(s.from) + ' ' + clock(s.from) + ' to ' + clock(s.to)
-              + ' (' + span(s.to - s.from) + ')') + sub(s.n + (s.n === 1 ? ' call' : ' calls'));
-          },
-        }),
-        xAxis: {
-          type: 'time', min: ms(lo - padT), max: ms(hi + padT), axisLine: { lineStyle: { color: LINE } }, axisTick: { show: false },
-          axisLabel: Object.assign({}, AXIS_LABEL, { hideOverlap: true }), splitLine: { show: true, lineStyle: { color: LINE, opacity: 0.6 } },
-        },
-        yAxis: { type: 'value', inverse: true, min: 0, max: lanes.length, show: false },
-        dataZoom: [{ type: 'inside', filterMode: 'none', minValueSpan: 1800e3 }],
-        series: [
-          {
-            type: 'custom', id: 'r-lanes', silent: true, data: lanes.map((_, i) => [i]), z: 1,
-            renderItem: (params, api) => {
-              const g = params.coordSys, i = api.value(0);
-              const yTop = api.coord([0, i])[1], yMid = api.coord([0, i + 0.5])[1];
-              const kids = [{ type: 'line', shape: { x1: g.x, y1: yTop, x2: g.x + g.width, y2: yTop }, style: { stroke: LINE } }];
-              const name = TOOLS[lanes[i]].name;
-              kids.push(narrow
-                ? { type: 'text', x: g.x + 2, y: yTop + 3, style: { text: name, fill: ASH, font: '600 11px Archivo, sans-serif' } }
-                : { type: 'text', x: g.x - 12, y: yMid, style: { text: name, fill: FG, font: '500 12px Archivo, sans-serif', align: 'right', verticalAlign: 'middle' } });
-              return { type: 'group', children: kids };
-            },
-          },
-          {
-            type: 'custom', id: 'r-bars', data: parts.map((s) => ({ value: [ms(s.from), ms(s.end), laneOf(s.tool)], s })), encode: { x: [0, 1] }, clip: true, z: 3,
-            renderItem: (params, api) => {
-              const s = parts[params.dataIndex], lane = laneOf(s.tool);
-              const top = narrow ? 0.38 : 0.24, bot = narrow ? 0.86 : 0.76;
-              const a = api.coord([api.value(0), lane + top]), b = api.coord([api.value(1), lane + bot]);
-              const w = Math.max(4, b[0] - a[0]), h = b[1] - a[1];
-              const kids = [{ type: 'rect', shape: { x: a[0], y: a[1], width: w, height: h, r: 3 },
-                style: { fill: TOOLS[s.tool].color, opacity: s.reviewing ? 0.45 : 1 } }];
-              if (fits(w, s.label)) kids.push({ type: 'text', silent: true, x: a[0] + 7, y: a[1] + h / 2,
-                style: { text: s.label, fill: '#ffffff', font: '500 11px Archivo, sans-serif', verticalAlign: 'middle' } });
-              else kids.push({ type: 'text', silent: true, x: a[0] + w + 6, y: a[1] + h / 2,
-                style: { text: s.label, fill: FG, font: '500 11px Archivo, sans-serif', verticalAlign: 'middle' } });
-              return { type: 'group', children: kids };
-            },
-          },
-          {
-            // hand-offs: from the end of one AI's stretch to the start of the next AI's
-            type: 'custom', id: 'r-hand', silent: true, data: hand.map((_, i) => [i]), clip: true, z: 4,
-            renderItem: (params, api) => {
-              const [a, b] = hand[api.value(0)];
-              const la = laneOf(a.tool), lb = laneOf(b.tool), down = lb > la;
-              const xb = api.coord([ms(b.from), 0])[0] + 4;
-              const xa = Math.min(api.coord([ms(a.end), 0])[0], xb);
-              const ya = api.coord([0, la + (down ? 0.76 : 0.24)])[1];
-              const yb = api.coord([0, lb + (down ? 0.24 : 0.76)])[1] + (down ? -2 : 2);
-              const yaMid = api.coord([0, la + 0.5])[1];
-              const pts = xa < xb - 6 ? [[xa, yaMid], [xb, yaMid], [xb, yb]] : [[xb, ya], [xb, yb]];
-              const tip = down ? [[xb - 4, yb - 6], [xb + 4, yb - 6], [xb, yb]] : [[xb - 4, yb + 6], [xb + 4, yb + 6], [xb, yb]];
-              return { type: 'group', children: [
-                { type: 'polyline', shape: { points: pts }, style: { stroke: FG, lineWidth: 1.4, fill: null } },
-                { type: 'polygon', shape: { points: tip }, style: { fill: FG } },
-              ] };
-            },
-          },
-          {
-            type: 'custom', id: 'r-merge', data: ms_.map((m) => ({ value: [ms(m[0])], m })), encode: { x: 0 }, clip: false, z: 5,
-            renderItem: (params, api) => {
-              const m = ms_[params.dataIndex];
-              const x = api.coord([ms(m[0]), 0])[0];
-              const top = api.coord([0, 0])[1], bottom = api.coord([0, lanes.length])[1];
-              return { type: 'group', children: [
-                { type: 'line', silent: true, shape: { x1: x, y1: top, x2: x, y2: bottom }, style: { stroke: FG, opacity: 0.5, lineDash: [3, 3] } },
-                { type: 'polygon', shape: { points: [[x, top - 6], [x + 6, top], [x, top + 6], [x - 6, top]] }, style: { fill: FG, stroke: BG, lineWidth: 1.5 } },
-                { type: 'text', silent: true, x: x + 10, y: top, style: { text: (m[4] === 'pr' ? 'PR merged ' : 'Merged ') + clock(m[0]), fill: FG,
-                  font: '500 11px Archivo, sans-serif', verticalAlign: 'middle' } },
-              ] };
-            },
-          },
-        ],
-      }), true);
-    }
-
-    const light = (k, focus) => {
-      lit = k;
-      focused = focus;
-      chart.setOption({ series: [{ id: 'branches', data: branchData() }] });
-    };
-    chart.on('click', { seriesId: 'branches' }, (p) => {
-      const b = branches[p.data.i];
-      light(b.k, true);
-      showRelay(b.k);
-      const box = $('#relay').getBoundingClientRect();
-      if (box.top > window.innerHeight - 120) $('#relay').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'nearest' });
-    });
-    // A click on empty space brings every branch back.
-    chart.getZr().on('click', (e) => { if (!e.target && focused) light(lit, false); });
-    pick.addEventListener('change', () => { light(+pick.value, true); showRelay(+pick.value); });
-
-    // Default relay: the latest task more than one AI worked on, in the period first shown.
-    const pickFirst = () => {
-      const multi = branches.find((b) => new Set(b.parts.map((p) => p.tool)).size > 1);
-      return multi ? multi.k : branches.length ? branches[0].k : order[0];
-    };
-
-    // Periods. The first one shown counts back whole days from the latest activity until it holds enough
-    // tasks to read (fewer on a phone), so a busy spell shows a day or two and a quiet one shows more.
-    const dayStart = (s, back) => { const d = new Date(ms(s)); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (back || 0)); return d.getTime() / 1000; };
-    const ENOUGH = narrow ? 6 : 10;
-    const tasksSince = (from) => new Set(calls.filter((r) => r[iT] >= from && r[iTask] >= 0).map((r) => r[iTask])).size;
-    let autoDays = 1;
-    while (autoDays < 30 && tasksSince(dayStart(tEnd, autoDays - 1)) < ENOUGH) autoDays += 1;
-    // The day with the most overlap between AIs.
-    const every = stretches(calls), overlap = new Map();
-    for (let i = 0; i < every.length; i += 1) {
-      for (let j = i + 1; j < every.length && every[j].from <= every[i].end; j += 1) {
-        if (every[j].tool !== every[i].tool) overlap.set(isoDay(every[j].from), (overlap.get(isoDay(every[j].from)) || 0) + Math.min(every[i].end, every[j].end) - every[j].from);
-      }
-    }
-    const busiest = [...overlap].sort((x, y) => y[1] - x[1])[0];
-    const autoFrom = dayStart(tEnd, autoDays - 1);
-    const views = [{ label: autoDays === 1 ? 'Latest day' : 'Last ' + autoDays + ' days', short: autoDays === 1 ? '1 day' : autoDays + ' days', from: autoFrom, to: Infinity }];
-    if (autoDays < 7) views.push({ label: 'Last 7 days', short: '7 days', from: dayStart(tEnd, 6), to: Infinity });
-    if (autoDays < 30) views.push({ label: 'Last 30 days', short: '30 days', from: -Infinity, to: Infinity });
-    if (busiest) {
-      const bFrom = new Date(busiest[0] + 'T00:00:00').getTime() / 1000;
-      if (bFrom < autoFrom) views.push({ label: 'Busiest day, ' + F.day(busiest[0]), short: 'Busiest', from: bFrom, to: dayStart(bFrom + 36 * 3600) });
-    }
-    const seg = $('#tl-view');
-    seg.replaceChildren(...views.map((v, i) => {
-      const b = el('button', null, narrow ? v.short : v.label);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', i === 0);
-      b.addEventListener('click', () => {
-        seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
-        draw(v.from, v.to);
-      });
-      return b;
-    }));
-
-    draw(views[0].from, views[0].to);
-    const first = pickFirst();
-    if (first != null) { light(first, false); showRelay(first); }
-    else $('#relay').hidden = true;
-    $('#timeline').hidden = false;
-    chart.resize();
-    relay.resize();
-    return { resize: () => { chart.resize(); relay.resize(); } };
-  }
-
-  function tipsList(D) {
-    const items = D.insights && D.insights.items;
-    if (!items || !items.length) return;
-    $('#tips-note').textContent = 'Worked out from your usage up to ' + F.day(D.insights.through) + '.';
-    $('#tips-list').replaceChildren(...items.map((i) => {
-      const li = el('li', 'tip');
-      li.append(el('p', 'tip-kind' + (i.kind === 'tip' ? ' is-tip' : ''), i.kind === 'tip' ? 'Tip' : 'Trend'),
-        el('p', 'tip-title', i.title), el('p', 'tip-detail', i.detail));
-      return li;
-    }));
-    $('#tips').hidden = false;
   }
 
   function projectTable(D) {
@@ -2757,7 +1195,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
       const g = GROUP[groupOf(p.model)];
       const rate = (v) => (v == null ? '\u2014' : F.rate(v));
       const name = p.estimated ? (p.model === 'gemini-flash' ? 'Gemini Flash (any)' : modelName(p.model)) + ', estimate'
-        : g.id === 'other' ? p.model.replace('claude-', '') : g.name;
+        : g.id === 'other' ? modelName(p.model) : g.name;
       tr.append(
         el('td', null, name),
         el('td', 'num', rate(p.input)), el('td', 'num', rate(p.output)), el('td', 'num', rate(p.cache_read)),

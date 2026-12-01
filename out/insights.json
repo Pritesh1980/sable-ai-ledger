@@ -23,7 +23,7 @@
    "kind": "tip",
    "area": "rework",
    "title": "Ask for tests on the tricky part up front",
-   "detail": "21 of 56 tasks shipped in the last 28 days had a later fix commit touch the same files, most PR #200 (4). Ask Claude to test the risky part before it builds."
+   "detail": "23 of 49 tasks shipped two to six weeks ago had a fix touch the same files within 14 days, most PR #166 (8). Ask Claude to test the risky part before it builds."
   },
   {
    "kind": "trend",

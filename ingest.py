@@ -1369,13 +1369,14 @@ def insights(daily, tasks):
                     _pct(pr), _pct(pe)))))
 
     # Rework: shipped work whose files soon needed a fix. Counts tasks, because one fix can touch several
-    # tasks' files and adding the commits up would count it more than once.
-    recent = [t for t in tasks if t.get('shipped') and age(t['shipped']) < 28 and t.get('rework') is not None]
+    # tasks' files and adding the commits up would count it more than once. Judges only tasks that have had
+    # their full 14 days: a newer one has had no time to need a fix, and would make recent work look better.
+    recent = [t for t in tasks if t.get('shipped') and 14 <= age(t['shipped']) < 42 and t.get('rework') is not None]
     reworked = sorted((t for t in recent if t['rework']), key=lambda t: -t['rework'])
     if sum(t['rework'] for t in reworked) >= 5:
         worst = reworked[0]
         tips.append(dict(kind='tip', area='rework', title='Ask for tests on the tricky part up front', detail=(
-            '%d of %d tasks shipped in the last 28 days had a later fix commit touch the same files, most %s (%d). '
+            '%d of %d tasks shipped two to six weeks ago had a fix touch the same files within 14 days, most %s (%d). '
             'Ask Claude to test the risky part before it builds.' % (
                 len(reworked), len(recent), worst['task'], worst['rework']))))
 

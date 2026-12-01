@@ -729,13 +729,15 @@ class Insights(unittest.TestCase):
             task_row(10 + i, shipped='2026-11-05') for i in range(4)]
         self.assertIn('CI passing first time more often', self.titles(daily, better))
 
-    def test_rework_tip_names_the_most_reworked_task(self):
-        tasks = [task_row(1, shipped='2026-11-01', rework=4), task_row(2, shipped='2026-10-30', rework=1),
-                 task_row(3, shipped='2026-09-01', rework=9), task_row(4, shipped='2026-11-02', rework=0),
-                 task_row(5, shipped='2026-11-02', rework=None)]
+    def test_rework_tip_judges_only_tasks_that_have_had_their_14_days(self):
+        # Last Claude day 9 Nov: a task shipped after 26 Oct could still be fixed, so it says nothing yet.
+        tasks = [task_row(1, shipped='2026-10-20', rework=4), task_row(2, shipped='2026-10-26', rework=1),
+                 task_row(3, shipped='2026-09-01', rework=9), task_row(4, shipped='2026-10-22', rework=0),
+                 task_row(5, shipped='2026-10-22', rework=None), task_row(6, shipped='2026-11-02', rework=7),
+                 task_row(7, shipped='2026-11-02', rework=0)]
         tip = next(i for i in ing.insights([day_row('2026-11-09')], tasks)['items'] if i['area'] == 'rework')
         # Counts tasks: one fix can touch several tasks' files, so adding the commits up would count it twice.
-        self.assertIn('2 of 3 tasks shipped in the last 28 days had a later fix commit touch the same files, '
+        self.assertIn('2 of 3 tasks shipped two to six weeks ago had a fix touch the same files within 14 days, '
                       'most PR #1 (4)', tip['detail'])
 
     def test_notes_big_swings_between_tools(self):

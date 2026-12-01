@@ -7,8 +7,8 @@ The repo is public (since 2026-11-04), so everything in it, data included, is re
 by anyone. The old claude.ai artifact (https://claude.ai/artifact/9rkccTsV3vvha7mtggGaTh)
 is no longer updated.
 
-Source `ledger/index.html`. GSAP 3.15 and ECharts 6.1 from jsDelivr,
-Marcellus and Archivo from Google Fonts, Sable's v2 palette. Loads `data/*.json`
+Source `ledger/index.html`. ECharts 6.1 from jsDelivr, loaded only when "Where Claude's cost went" opens,
+Marcellus and Archivo from Google Fonts. Loads `data/*.json`
 published beside the page. The earlier Dashboard-type page was retired on
 2026-10-21; its source is kept in `retired/dashboard/`. For raw rows, read `out/*.json`.
 
@@ -78,8 +78,8 @@ holds the time of the last refresh, which the page shows as "Updated" beside
 ## Tips and trends
 
 Every ingest also writes `out/insights.json`: tips on working better and trends worth
-knowing, from `insights()` in `ingest.py`. The page shows them under "Tips and trends",
-and the ingest prints them at the end of its summary. Weeks count back from the last day
+knowing, from `insights()` in `ingest.py`. The page shows the first three tips under "Do this" and
+the rest under More detail, and the ingest prints them at the end of its summary. Weeks count back from the last day
 Claude Code was used. Each rule speaks only when the data backs it:
 
 - **Models**: Opus took 80%+ of Claude spend over 28 days, and shipped small or medium
@@ -92,26 +92,28 @@ Claude Code was used. Each rule speaks only when the data backs it:
 - **Cache rebuilds**: 3+ rebuilds costing $1+ this week.
 - **CI**: first-time CI passes over the last 14 days at least 10 points below earlier
   tasks (a tip), or 10 points above (a trend). Needs 4+ tasks on each side.
-- **Rework**: 5+ later fixes to tasks shipped in the last 28 days. Counts tasks, since one fix
-  can touch several tasks' files.
+- **Rework**: 5+ later fixes to tasks shipped two to six weeks ago. Counts tasks, since one fix
+  can touch several tasks' files, and only tasks that have had the full 14 days a fix is looked for.
 - **Spend, tools and the biggest task** (trends): this week's Claude spend against last
   week's, with the two weeks before for scale; a 2x swing in calls for a tool with 100+ calls; and a task started this week
   that cost twice the median shipped task or more.
 
 Tips come first, then trends, at most 8 in all.
 
-## Cost per shipped task
+## The page
 
-Every task cost on the page is all-in: Claude at list prices plus estimated GPT and Gemini work. Claude's
-cost alone reads as a saving whenever work moves to another AI (until 2026-12-01 the weekly medians did this).
+Made to be read in the morning on a phone: what the week was worth, what to do about it, every call, which AI
+suits which work, and what shipped. Everything else is folded under More detail, and each fold is built when it
+opens. Cut on 2026-12-01 from twelve sections to these; the timeline, relay, dot plot, donut, per-model list,
+Gemini section, calendar, context line, weekly scatter, monthly chart and Codex roles are in git history before it.
 
-Straight after the waveform, "Cost per shipped task" shows the average cost of the
-shipped tasks each model led (`primary_model` in `out/tasks.json`), with a tick for the median.
-Buttons switch between all tasks, small and medium (S, M) and large (L, XL), since bigger jobs
-tend to go to some models more than others. Models that led fewer than 3 tasks are named in the
-note instead of drawn. Each bar stacks the task's Claude cost (list prices) and the estimated cost of the
-Codex and Antigravity work on it (`codex_cost_usd`, `gemini_cost_usd` in `out/tasks.json`), so GPT- and
-Gemini-led tasks appear too.
+- Weeks are seven days ending on the last full day before the refresh, so the newest is never part-finished.
+- A task costs what every AI spent on it: Claude at list prices plus estimated GPT and Gemini work (`cost_usd`,
+  `codex_cost_usd`, `gemini_cost_usd` in `out/tasks.json`). Claude's cost alone reads as a saving whenever work
+  moves to another AI.
+- A rate needs 5 tasks and a median 3, or it is blank. "Fixed later" judges only tasks that have had the full 14
+  days a fix is looked for: a newer one has had no time to need one, and would flatter whoever led it.
+- One colour, one meaning: red is Claude (and Opus), teal GPT, violet Gemini, gold Sonnet, blue Fable.
 
 ## Estimated GPT and Gemini costs
 
@@ -136,15 +138,11 @@ with `estimated: true`. Task costs include them; spend figures, The bill and By 
 One rate per model, though some changed over time, and these are API prices: Codex and Antigravity run
 on subscriptions here, as Claude Code does. Update the table when prices change.
 
-## Where Gemini is used
+## Antigravity and Gemini
 
-After "The models", a section on Gemini models only (Antigravity can also run Claude, which
-stays out of it): what share of all tokens they took, tokens per week by job (planning and
-carrying out in Antigravity's two-model mode, building alone, reviewing), which Gemini model,
-which kind of Sable task, and the Sable tasks it worked on most, named by their plain feature
-title. Antigravity logs its planner as "Orchestrator (Argon)", which the ledger counts as
-`gemini-4-argon`. Daily rows for Antigravity carry `mode` (plan, execute, single) and `effort`
-(Low, Medium, High, or null).
+Antigravity can run Claude too, so its calls count by the model that answered. It logs its planner as
+"Orchestrator (Argon)", which the ledger counts as `gemini-4-argon`. Its daily rows carry `mode` (plan, execute,
+single) and `effort` (Low, Medium, High, or null).
 
 An Antigravity call joins a task in one of two ways. Its transcript's commands (`git checkout
 -b`, `git worktree add -b`, `gh pr create --head`, `git push origin`, `gh pr <verb> N`) say
@@ -153,23 +151,8 @@ review run with none of those takes the task of the Claude Code reply that launc
 10 minutes earlier. Tasks gain `gemini_tokens` and `gemini_review_tokens` (Gemini models
 only), and a Gemini model can be a task's lead model.
 
-## Sable timeline
-
-The page's "Who worked when" section is a git graph with the AIs as branches. Claude Code's lane
-sits above main, and Codex and Antigravity each have a lane below it. Every task is a line
-that forks off main into the lane of the AI working on it, crosses to another lane when a
-different AI takes over (a review, say), and joins main again with a dot where it merged
-(`merges` in `out/waveform.json`, from main's first-parent history; a hollow dot when the PR
-merged into another branch). Lines that are live at the same time get their own track in a lane.
-Capsules on a line are stretches of work, split wherever a session sat idle for over 30
-minutes; hollow ones are reviewing. Work not tied to a task sits faintly at the top of its lane.
-Clicking a line opens the relay for its task below; the relay names a task by when it started
-and which AIs worked on it, never by its PR. Sable calls only, last 30 days. The graph opens on
-the latest whole days, counting back until they hold about ten tasks (six on a phone), so a busy
-spell shows a day or two and a quiet one a week or more; buttons switch to the last 7 days, the
-last 30 days, or the day the AIs overlapped most. Each period is drawn on its own, so its lanes
-only take as many tracks as that period needs. Each
-waveform row ends with project and session indices (into `projects` and `sessions`).
+Each row of `out/waveform.json` ends with project and session indices (into `projects` and `sessions`), and
+`merges` lists main's first-parent history. The timeline used them until 2026-12-01; the page no longer does.
 
 ## Daily refresh
 
