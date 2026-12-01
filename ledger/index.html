@@ -1,5 +1,18 @@
 <title>Sable AI Ledger</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<script>
+// Every load, first or refresh, starts at the top. Runs before there is anything to scroll.
+(() => {
+  // A nav link leaves its #section in the address, and a refresh would jump back to it.
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  // Off only while loading: left off, Back after a nav link would no longer return to where you were.
+  const restore = (mode) => { history.scrollRestoration = mode; };
+  restore('manual');
+  addEventListener('load', () => setTimeout(() => restore('auto'), 0));
+  addEventListener('pagehide', () => restore('manual'));
+  addEventListener('pageshow', (e) => { if (e.persisted) restore('auto'); });
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Marcellus&display=swap">
