@@ -642,6 +642,12 @@ class Insights(unittest.TestCase):
         self.assertIn('third week running', spend['detail'])
         self.assertIn('Busiest day: Mon 9 Nov, at $30.', spend['detail'])
 
+    def test_spend_gives_the_two_weeks_before_for_scale(self):
+        daily = [day_row('2026-11-09', cost_usd=30), day_row('2026-11-01', cost_usd=20),
+                 day_row('2026-10-25', cost_usd=90), day_row('2026-10-18', cost_usd=80)]
+        spend = next(i for i in ing.insights(daily, [])['items'] if i['area'] == 'spend')
+        self.assertIn('$30 in the last 7 days, against $20. The two weeks before: $90 and $80.', spend['detail'])
+
     def test_level_spend_says_so(self):
         self.assertIn('Claude spend about level with the week before',
                       self.titles([day_row('2026-11-09', cost_usd=10), day_row('2026-11-01', cost_usd=10.5)]))
@@ -666,8 +672,39 @@ class Insights(unittest.TestCase):
         tip = next(i for i in ing.insights(daily, [])['items'] if i['area'] == 'context')
         self.assertEqual(tip['title'], 'Keep sessions to one task each')
         # 200k per reply this week, 100k last; 2M cache reads at $0.20/M = $0.40 of $1.00.
-        self.assertIn('200k tokens on average in the last 7 days (100k the week before)', tip['detail'])
+        self.assertIn('Each main-session reply read 200k tokens on average in the last 7 days (100k the week before)', tip['detail'])
         self.assertIn('Re-reading it was 40% of Claude spend', tip['detail'])
+
+    def test_context_tip_leaves_subagents_out(self):
+        daily = [day_row('2026-11-09', replies=10, cost_usd=1.0, cache_read=2_000_000),
+                 day_row('2026-11-09', role='subagent', replies=10, cost_usd=1.0, cache_read=9_000_000),
+                 day_row('2026-11-01', replies=10, cost_usd=1.0, cache_read=1_900_000)]
+        tip = next(i for i in ing.insights(daily, [])['items'] if i['area'] == 'context')
+        self.assertIn('Each main-session reply read 200k tokens on average in the last 7 days (190k the week before)',
+                      tip['detail'])
+        # Main sessions' $0.40 of re-reading out of the week's $2.00.
+        self.assertIn('Re-reading it was 20% of Claude spend', tip['detail'])
+
+    def test_heavy_subagents_name_the_task_behind_them(self):
+        daily = [day_row('2026-11-09', cache_read=100_000),
+                 day_row('2026-11-09', role='subagent', replies=100, cost_usd=1.0, cache_read=22_000_000),
+                 day_row('2026-11-01', role='subagent', replies=50, cost_usd=1.0, cache_read=6_000_000)]
+        tasks = [task_row(7, shipped='2026-11-08', subagent_replies=80),
+                 task_row(8, shipped='2026-11-08', subagent_replies=20)]
+        tip = next(i for i in ing.insights(daily, tasks)['items'] if i['area'] == 'subagents')
+        self.assertEqual(tip['kind'], 'tip')
+        self.assertIn('Each subagent reply read 220k tokens on average in the last 7 days (120k the week before)',
+                      tip['detail'])
+        self.assertIn('PR #7 made 80 of the 100.', tip['detail'])
+        # No single task behind most of it: no name.
+        even = [task_row(n, shipped='2026-11-08', subagent_replies=33) for n in (1, 2, 3)]
+        tip = next(i for i in ing.insights(daily, even)['items'] if i['area'] == 'subagents')
+        self.assertNotIn('PR #', tip['detail'])
+        # Not up on the week before, or only a handful of replies: no tip.
+        level = daily[:2] + [day_row('2026-11-01', role='subagent', replies=50, cost_usd=1.0, cache_read=11_000_000)]
+        self.assertNotIn('subagents', [i['area'] for i in ing.insights(level, tasks)['items']])
+        few = daily[:1] + [day_row('2026-11-09', role='subagent', replies=10, cost_usd=1.0, cache_read=9_000_000)]
+        self.assertNotIn('subagents', [i['area'] for i in ing.insights(few, tasks)['items']])
 
     def test_praises_a_clear_drop_in_context(self):
         daily = [day_row('2026-11-09', cache_read=1_000_000), day_row('2026-11-01', cache_read=1_400_000)]
@@ -694,10 +731,12 @@ class Insights(unittest.TestCase):
 
     def test_rework_tip_names_the_most_reworked_task(self):
         tasks = [task_row(1, shipped='2026-11-01', rework=4), task_row(2, shipped='2026-10-30', rework=1),
-                 task_row(3, shipped='2026-09-01', rework=9)]
+                 task_row(3, shipped='2026-09-01', rework=9), task_row(4, shipped='2026-11-02', rework=0),
+                 task_row(5, shipped='2026-11-02', rework=None)]
         tip = next(i for i in ing.insights([day_row('2026-11-09')], tasks)['items'] if i['area'] == 'rework')
-        self.assertIn('5 later commits changed files from 2 tasks shipped in the last 28 days, most after PR #1 (4)',
-                      tip['detail'])
+        # Counts tasks: one fix can touch several tasks' files, so adding the commits up would count it twice.
+        self.assertIn('2 of 3 tasks shipped in the last 28 days had a later fix commit touch the same files, '
+                      'most PR #1 (4)', tip['detail'])
 
     def test_notes_big_swings_between_tools(self):
         daily = [day_row('2026-11-09'), day_row('2026-11-08', tool='Antigravity', model='gemini-4-argon', replies=240),
@@ -712,8 +751,15 @@ class Insights(unittest.TestCase):
             task_row(9, cost=10, shipped='2026-11-08', title='Guest spots')]
         trend = next(i for i in ing.insights([day_row('2026-11-09')], tasks)['items'] if i['area'] == 'tasks')
         self.assertEqual(trend['title'], 'Biggest task this week: PR #9')
-        self.assertIn('"Guest spots" cost $10 over 20 replies, about 5 times your median task ($2.00)',
-                      trend['detail'])
+        self.assertIn('"Guest spots" cost $10, about 5 times your median task ($2.00)', trend['detail'])
+
+    def test_a_task_costs_what_every_ai_spent_on_it(self):
+        tasks = [task_row(i, cost=1, codex_cost_usd=1.0, shipped='2026-10-01') for i in range(3)] + [
+            task_row(8, cost=5, shipped='2026-11-08'),
+            task_row(9, cost=0, gemini_cost_usd=12.0, shipped='2026-11-08', title='Show pack')]
+        trend = next(i for i in ing.insights([day_row('2026-11-09')], tasks)['items'] if i['area'] == 'tasks')
+        self.assertEqual(trend['title'], 'Biggest task this week: PR #9')
+        self.assertIn('"Show pack" cost $12, about 6 times your median task ($2.00)', trend['detail'])
 
     def test_tips_come_before_trends_and_the_list_is_capped(self):
         items = ing.insights([day_row('2026-11-09', rebuilds=5, rebuild_tokens=1_000_000, cache_read=5_000_000),

@@ -29,13 +29,13 @@
   --ash: #a8a294;
   --dim: #8d877b;
   --spark: #c8ff3a;
-  /* Model palette in fixed order, validated against --ink (lightness band, chroma, CVD and contrast all pass). */
+  /* Model palette in fixed order, validated against --ink on every pair. Red and gold are the closest (CVD 6.7,
+     normal vision 14.4), so charts name them too; the Fable blue adds no closer pair. Models no longer in use
+     (Opus 5, Opus 4.8, Sonnet 5) share the Other models grey: their old hues failed against these. */
   --m-opus55: #d0513b;
   --m-codex: #0e9a94;
   --m-sonnet55: #ba8b25;
-  --m-opus5: #ab4b90;
-  --m-opus48: #4e78c7;
-  --m-sonnet5: #659e41;
+  --m-fable52: #3a65c7;
   --m-other: #6f6a60;
   /* Gemini, for makers and tools only (beside bone and teal: normal-vision ΔE 20, CVD 12). */
   --m-gemini: #927fe7;
@@ -358,7 +358,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
       <div class="seg" role="group" aria-label="Tasks shown" id="pertask-view"></div>
     </div>
     <div>
-      <p class="chart-note">Claude at list prices, GPT and Gemini (lighter) estimated from API rates. The tick is the median. Models that led fewer than 3 tasks are left out.</p>
+      <p class="chart-note">Claude at list prices, GPT and Gemini (darker) estimated from API rates. The tick is the median. Models that led fewer than 3 tasks are left out.</p>
       <div class="chart" id="chart-pertask" style="height: 300px" role="img" aria-label="Average cost per shipped task for each lead model, Claude at list prices and GPT and Gemini estimated"></div>
     </div>
   </section>
@@ -510,7 +510,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
       </div>
       <div id="bytype-block" class="narrower" hidden>
         <p class="chart-title">The same kind of work</p>
-        <p class="chart-note" id="bytype-note">Median Claude cost per task, by kind of change. Tasks in brackets.</p>
+        <p class="chart-note" id="bytype-note">Median cost per task, by kind of change. Tasks in brackets.</p>
         <div class="tbl-wrap"><table class="tbl" id="tbl-bytype"></table></div>
       </div>
     </div>
@@ -583,7 +583,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
     <div class="spread-head">
       <div>
         <h2 id="long-h" tabindex="-1">The long view</h2>
-        <p>Codex logs go back to June, Claude Code's to 22 September.</p>
+        <p id="long-note"></p>
       </div>
       <button type="button" class="ins-open" data-ins="long" aria-haspopup="dialog" aria-label="Insight for The long view">Insight</button>
     </div>
@@ -619,7 +619,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
       <div><dt>CI first try</dt><dd>The first commit CI ran on for that task passed.</dd></div>
       <div><dt>Later fixed</dt><dd>A later fix commit on main, within 14 days, touched the same source files. A rough signal.</dd></div>
       <div><dt>Gemini</dt><dd>Antigravity (agy) and the older Gemini CLI.</dd></div>
-      <div><dt>Estimated cost</dt><dd>GPT and Gemini work priced at API rates found online, marked "estimate" in the prices below. Only "Cost per shipped task" uses them; elsewhere cost means Claude.</dd></div>
+      <div><dt>Estimated cost</dt><dd>GPT and Gemini work priced at API rates found online, marked "estimate" in the prices below. Task costs include them. Spend figures, The bill and By project are Claude only.</dd></div>
       <div><dt>Call</dt><dd>One model response: a reply in Claude Code, a model turn in Codex, a generation in Antigravity.</dd></div>
     </dl>
     </details>
@@ -683,9 +683,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
     { id: 'claude-opus-5-5', name: 'Opus 5.5', color: cssv('--m-opus55') },
     { id: 'codex', name: 'Codex', color: cssv('--m-codex') },
     { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5', color: cssv('--m-sonnet55') },
-    { id: 'claude-opus-5', name: 'Opus 5', color: cssv('--m-opus5') },
-    { id: 'claude-opus-4-8', name: 'Opus 4.8', color: cssv('--m-opus48') },
-    { id: 'claude-sonnet-5', name: 'Sonnet 5', color: cssv('--m-sonnet5') },
+    { id: 'claude-fable-5-2', name: 'Fable 5.2', color: cssv('--m-fable52') },
     { id: 'other', name: 'Other models', color: cssv('--m-other') },
     // A tool, not a model, like Codex: only the waveform uses it. Antigravity runs Gemini and Claude alike,
     // so its calls take Gemini's violet whatever the model, and no model ever maps here through groupOf.
@@ -800,7 +798,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
     }
     const kindTotals = KINDS.map((_, i) => sum([...byModel.values()].map((a) => a[i])));
     const total = sum(kindTotals);
-    const rereading = kindTotals[0] + kindTotals[1] + kindTotals[2];
+    const context = kindTotals[0] + kindTotals[1] + kindTotals[2];
     const writing = kindTotals[3];
 
     const all = D.daily.filter((r) => r.tool === 'Claude Code');
@@ -811,6 +809,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
         const age = dayNum(end) - dayNum(r.day);
         if (age < lo || age >= hi) continue;
         t.cost += r.cost_usd || 0;
+        if (r.role !== 'main') continue; // one task's subagents can move the average
         t.replies += r.replies;
         t.prompt += r.input + r.cw5 + r.cw1h + r.cache_read;
       }
@@ -819,16 +818,21 @@ details.numbers[open] summary { margin-bottom: 10px; }
     };
     const w0 = week(0, 7);
     const w1 = week(7, 14);
+    const w2 = week(14, 21);
+    const w3 = week(21, 28);
 
     const tasks = D.tasks.map((t) => Object.assign({}, t, {
+      // What every AI spent on it: Claude at list prices, GPT and Gemini estimated. Claude's cost alone would
+      // read as a saving whenever the work moved to another AI.
+      cost: t.cost_usd + (t.codex_cost_usd || 0) + (t.gemini_cost_usd || 0),
       tokens: t.input + t.cache_write + t.cache_read + t.output + t.codex_tokens + (t.gemini_tokens || 0),
       group: t.primary_model ? groupOf(t.primary_model) : null,
     }));
-    const shipped = tasks.filter((t) => t.shipped && t.cost_usd > 0);
+    const shipped = tasks.filter((t) => t.shipped && t.cost > 0);
     const ci = tasks.filter((t) => t.ci_first_pass === true || t.ci_first_pass === false);
     return {
-      firstDay, lastDay, KINDS, byModel, kindTotals, total, rereading, writing, w0, w1, tasks,
-      medianTask: median(shipped.map((t) => t.cost_usd)), shippedN: shipped.length,
+      firstDay, lastDay, KINDS, byModel, kindTotals, total, context, writing, w0, w1, w2, w3, tasks,
+      medianTask: median(shipped.map((t) => t.cost)), shippedN: shipped.length,
       ciN: ci.length, ciPass: ci.filter((t) => t.ci_first_pass).length,
     };
   }
@@ -837,21 +841,22 @@ details.numbers[open] summary { margin-bottom: 10px; }
   const charts = [];
   function start(D) {
     const S = derive(D);
-    const ratio = S.writing ? S.rereading / S.writing : 0;
+    const ratio = S.writing ? S.context / S.writing : 0;
     const r = Math.round(ratio);
     $('#ins-head').textContent = ratio >= 1.5
-      ? 'Re-reading the conversation cost ' + (r <= 12 ? NUMBER_WORDS[r] : r) + ' times what the models wrote.'
-      : 'Writing cost more than re-reading the conversation.';
+      ? 'Context cost ' + (r <= 12 ? NUMBER_WORDS[r] : r) + ' times what the models wrote.'
+      : 'Context cost about as much as what the models wrote.';
     $('#ins-lede').replaceChildren(
-      el('b', null, F.usd0(S.total)), ' of Claude work at API prices since ' + F.day(S.firstDay) + '. ',
-      el('b', null, F.usd0(S.rereading)), ' of it went on reading and caching context, and ',
+      el('b', null, F.usd0(S.total)), ' of Claude work at API prices in the last 30 days: ',
+      el('b', null, F.usd0(S.kindTotals[0])), ' re-reading context, ',
+      el('b', null, F.usd0(S.kindTotals[1] + S.kindTotals[2])), ' storing it in the cache and ',
       el('b', null, F.usd0(S.writing)), ' on what the models wrote. Every reply re-reads everything its session carries, so the biggest lever is scope: one task per session, and a fresh start rather than a cold resume of a big session.'
     );
     const lastCall = D.wave.rows[D.wave.rows.length - 1][0];
     const when = (ms) => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     const refreshed = D.meta && Date.parse(D.meta.refreshed);
     $('#scope').replaceChildren(
-      'Claude Code, Codex and Antigravity on this Mac, with Claude at API list prices. ',
+      'Claude Code, Codex and Antigravity on this Mac, at API prices: value used, not money spent. ',
       ...(refreshed ? [el('b', 'stamp', 'Updated ' + when(refreshed) + '.'), ' '] : []),
       'Latest activity ' + when(lastCall * 1000) + '.'
     );
@@ -859,19 +864,21 @@ details.numbers[open] summary { margin-bottom: 10px; }
     // figures
     const change = S.w1.cost ? S.w0.cost / S.w1.cost - 1 : null;
     odometer($('#fig-total'), F.usd0(S.total));
-    $('#fig-total-label').textContent = 'Claude cost since ' + F.day(S.firstDay);
-    $('#fig-total-note').textContent = F.usd0(S.rereading) + ' on context, ' + F.usd0(S.writing) + ' on output.';
+    $('#fig-total-label').textContent = 'Claude cost, last 30 days';
+    $('#fig-total-note').textContent = F.usd0(S.kindTotals[0]) + ' reading context, ' + F.usd0(S.kindTotals[1] + S.kindTotals[2])
+      + ' caching it, ' + F.usd0(S.writing) + ' output.';
     odometer($('#fig-week'), F.usd(S.w0.cost));
     $('#fig-week-note').textContent = change == null ? 'Nothing the week before.'
-      : Math.abs(Math.round(change * 100)) + '% ' + (change < 0 ? 'less' : 'more') + ' than the week before.';
+      : Math.abs(Math.round(change * 100)) + '% ' + (change < 0 ? 'less' : 'more') + ' than the week before.'
+      + (S.w2.cost && S.w3.cost ? ' The two before: ' + F.usd0(S.w2.cost) + ' and ' + F.usd0(S.w3.cost) + '.' : '');
     odometer($('#fig-task'), F.usd(S.medianTask));
-    $('#fig-task-note').textContent = 'Claude cost, ' + S.shippedN + ' tasks.';
+    $('#fig-task-note').textContent = S.shippedN + ' tasks, GPT and Gemini work estimated.';
     odometer($('#fig-ctx'), F.big(S.w0.ctx));
-    $('#fig-ctx-note').textContent = (S.w1.ctx ? F.big(S.w1.ctx) + ' the week before. ' : '') + 'Lower is cheaper.';
+    $('#fig-ctx-note').textContent = 'Main sessions. ' + (S.w1.ctx ? F.big(S.w1.ctx) + ' the week before. ' : '') + 'Lower is cheaper.';
 
     // readings for the Insights drawer
     $('#bill-copy').replaceChildren(
-      'Of ', el('b', null, F.usd0(S.total)), ' since ' + F.day(S.firstDay) + ', reading from the cache took ',
+      'Of ', el('b', null, F.usd0(S.total)), ' in the last 30 days, reading from the cache took ',
       el('b', null, F.usd0(S.kindTotals[0])), ' and writing to it took ', el('b', null, F.usd0(S.kindTotals[1] + S.kindTotals[2])), '.'
     );
     modelsCopy(D, S);
@@ -1382,7 +1389,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
         formatter: (p) => {
           const t = p.data.task;
           return '<div style="max-width:260px;white-space:normal"><b>' + esc(t.task) + '</b> ' + esc(t.title) + '</div>'
-            + '<div style="color:#a8a294;margin-top:4px">' + F.big(t.tokens) + ' tokens, ' + F.usd(t.cost_usd) + ' Claude cost<br>'
+            + '<div style="color:#a8a294;margin-top:4px">' + F.big(t.tokens) + ' tokens, ' + F.usd(t.cost) + '<br>'
             + t.prompts + ' prompts, ' + (t.lines == null ? 'size unknown' : F.int(t.lines) + ' lines changed') + '</div>';
         },
       }),
@@ -1421,11 +1428,11 @@ details.numbers[open] summary { margin-bottom: 10px; }
     const cols = [
       ['Lead model', null],
       ['Tasks', 'num'],
-      ['Cost per task', 'num', 'Median Claude API-equivalent cost of the tasks this model led'],
+      ['Cost per task', 'num', 'Median cost of the tasks this model led: Claude at list prices, GPT and Gemini estimated'],
       ['Tokens per task', 'num opt', 'Median tokens read and written per task, Claude Code and Codex together'],
       ['Prompts per task', 'num opt', 'Median number of messages you typed per task'],
-      ['CI first try', 'num', 'Share of its tasks whose first CI run passed'],
-      ['Later fixed', 'num opt', 'Share of its shipped tasks where a fix commit on main touched the same source files within 14 days'],
+      ['CI first try', 'num', 'Share of its tasks whose first CI run passed. Blank below 5 tasks'],
+      ['Later fixed', 'num opt', 'Share of its shipped tasks where a fix commit on main touched the same source files within 14 days. Blank below 5 tasks'],
       ['Reads per write', 'num opt', 'Cached tokens read for every token written to the cache, across all its replies. Higher means the cache paid off more'],
     ];
     const thead = el('thead');
@@ -1437,6 +1444,12 @@ details.numbers[open] summary { margin-bottom: 10px; }
     });
     thead.appendChild(hr);
     const tbody = el('tbody');
+    // A rate from a handful of tasks says nothing: one out of one is not 100%.
+    const rate = (c, of, hit) => {
+      const td = el('td', c, of.length >= 5 ? F.pct(of.filter(hit).length / of.length) : '—');
+      td.title = of.length ? of.filter(hit).length + ' of ' + of.length + ' tasks' : 'No tasks to judge by';
+      return td;
+    };
     for (const g of GROUPS) {
       const led = S.tasks.filter((t) => t.group === g.id);
       if (!led.length) continue;
@@ -1451,11 +1464,11 @@ details.numbers[open] summary { margin-bottom: 10px; }
       tr.append(
         who,
         el('td', 'num', String(led.length)),
-        el('td', 'num', g.id === 'codex' ? '—' : F.usd(median(led.map((t) => t.cost_usd)))),
+        el('td', 'num', F.usd(median(led.map((t) => t.cost)))),
         el('td', 'num opt', F.big(median(led.map((t) => t.tokens)))),
         el('td', 'num opt', String(median(led.map((t) => t.prompts)))),
-        el('td', 'num', ci.length ? F.pct(ci.filter((t) => t.ci_first_pass).length / ci.length) : '—'),
-        el('td', 'num opt', done.length ? F.pct(done.filter((t) => t.rework > 0).length / done.length) : '—'),
+        rate('num', ci, (t) => t.ci_first_pass),
+        rate('num opt', done, (t) => t.rework > 0),
         el('td', 'num opt', ru && ru.write ? Math.round(ru.read / ru.write) + '×' : '—')
       );
       tbody.appendChild(tr);
@@ -1466,8 +1479,8 @@ details.numbers[open] summary { margin-bottom: 10px; }
   // The two Claude models that led at least 5 tasks each, most tasks first.
   const KIND_NAMES = { feat: 'Features', fix: 'Fixes', refactor: 'Refactors', test: 'Tests', docs: 'Docs', chore: 'Chores', perf: 'Performance', ci: 'CI', build: 'Build', style: 'Style', revert: 'Reverts', other: 'Other' };
   function topTwo(S) {
-    return GROUPS.filter((g) => g.id !== 'codex' && g.id !== 'other')
-      .map((g) => ({ g, led: S.tasks.filter((t) => t.group === g.id && t.cost_usd > 0) }))
+    return GROUPS.filter((g) => g.id.startsWith('claude-'))
+      .map((g) => ({ g, led: S.tasks.filter((t) => t.group === g.id && t.cost > 0) }))
       .filter((x) => x.led.length >= 5)
       .sort((a, b) => b.led.length - a.led.length)
       .slice(0, 2);
@@ -1478,15 +1491,16 @@ details.numbers[open] summary { margin-bottom: 10px; }
     if (pair.length < 2) return;
     const stat = (x) => {
       const ci = x.led.filter((t) => t.ci_first_pass === true || t.ci_first_pass === false);
-      return { name: x.g.name, n: x.led.length, med: median(x.led.map((t) => t.cost_usd)), ci: ci.length ? ci.filter((t) => t.ci_first_pass).length / ci.length : null };
+      return { name: x.g.name, n: x.led.length, med: median(x.led.map((t) => t.cost)), ci: ci.filter((t) => t.ci_first_pass).length + ' of ' + ci.length };
     };
     let [a, b] = pair.map(stat);
     if (a.med > b.med) [a, b] = [b, a];
     $('#work-copy').replaceChildren(
       el('b', null, a.name), ' led ' + a.n + ' tasks at a median of ', el('b', null, F.usd(a.med)), ' each. ',
-      el('b', null, b.name), ' led ' + b.n + ' at ', el('b', null, F.usd(b.med)), ', ' + (b.med / a.med).toFixed(1) + ' times as much. ',
-      'Their first-time CI pass rates were ' + F.pct(a.ci) + ' and ' + F.pct(b.ci) + '. ',
-      b.name + ' was probably given harder work, so check The same kind of work table in The work before switching.'
+      el('b', null, b.name), ' led ' + b.n + ' at ', el('b', null, F.usd(b.med)),
+      b.med < a.med * 1.1 ? ', about the same. ' : ', ' + (b.med / a.med).toFixed(1) + ' times as much. ',
+      'CI passed first time on ' + a.ci + ' and ' + b.ci + '. ',
+      'They did different kinds of work, so compare like with like in The same kind of work.'
     );
   }
 
@@ -1500,7 +1514,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
         if (!types.has(k)) types.set(k, new Map());
         const m = types.get(k);
         if (!m.has(x.g.id)) m.set(x.g.id, []);
-        m.get(x.g.id).push(t.cost_usd);
+        m.get(x.g.id).push(t.cost);
       }
     }
     const count = (m) => sum([...m.values()].map((v) => v.length));
@@ -1604,9 +1618,10 @@ details.numbers[open] summary { margin-bottom: 10px; }
     const MIN = 3;
     // A task's cost: Claude at list prices, plus Codex and Antigravity work on it at estimated GPT and Gemini rates.
     const est = (t) => (t.codex_cost_usd || 0) + (t.gemini_cost_usd || 0);
-    const shipped = S.tasks.filter((t) => t.shipped && t.primary_model && t.cost_usd + est(t) > 0);
+    const shipped = S.tasks.filter((t) => t.shipped && t.primary_model && t.cost > 0);
     if (!shipped.length) return null;
     const FG = '#efe9dc', BG = '#131110', EST = '#8a8478';
+    const past = (r) => r.med > r.avg; // the median tick sits past the bar's end, so the figure goes after it
     const chart = make('chart-pertask');
     const rowsFor = (keep) => {
       const by = new Map();
@@ -1616,7 +1631,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
         by.get(t.primary_model).push(t);
       }
       return [...by].map(([m, ts]) => {
-        const c = ts.map((t) => t.cost_usd + est(t)), n = ts.length;
+        const c = ts.map((t) => t.cost), n = ts.length;
         const claude = sum(ts.map((t) => t.cost_usd)) / n, other = sum(ts.map(est)) / n;
         return { m, name: modelName(m), n, claude, other, avg: claude + other, med: median(c), total: sum(c), ok: n >= MIN };
       }).sort((a, b) => (b.ok - a.ok) || a.avg - b.avg);
@@ -1659,8 +1674,9 @@ details.numbers[open] summary { margin-bottom: 10px; }
             data: rows.map((r) => ({ value: r.claude, itemStyle: { borderRadius: r.other > 0.005 ? 0 : [0, 3, 3, 0] } })) },
           { name: 'GPT and Gemini, estimated', type: 'bar', stack: 'cost', barWidth: 18, itemStyle: { color: EST },
             data: rows.map((r) => ({ value: r.other, itemStyle: { borderRadius: [0, 3, 3, 0] } })),
-            label: { show: true, position: 'right', formatter: (p) => F.usd(rows[p.dataIndex].avg), color: FG, fontFamily: 'Archivo, sans-serif', fontSize: 12 } },
-          { type: 'scatter', data: rows.map((r) => r.med), symbol: 'rect', symbolSize: [3, 18], z: 5, silent: true,
+            label: { show: true, position: 'right', formatter: (p) => (past(rows[p.dataIndex]) ? '' : F.usd(rows[p.dataIndex].avg)), color: FG, fontFamily: 'Archivo, sans-serif', fontSize: 12 } },
+          { type: 'scatter', data: rows.map((r) => r.med),
+            label: { show: true, position: 'right', formatter: (p) => (past(rows[p.dataIndex]) ? F.usd(rows[p.dataIndex].avg) : ''), color: FG, fontFamily: 'Archivo, sans-serif', fontSize: 12 }, symbol: 'rect', symbolSize: [3, 18], z: 5, silent: true,
             itemStyle: { color: BG, borderColor: FG, borderWidth: 1 } },
         ],
       }), true);
@@ -1805,20 +1821,20 @@ details.numbers[open] summary { margin-bottom: 10px; }
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     return isoDay(d.getTime() / 1000);
   };
-  // Shipped tasks with a Claude cost, grouped by the Monday of the week they shipped, oldest first.
+  // Shipped tasks with a cost, grouped by the Monday of the week they shipped, oldest first.
   // From the start of continuous Claude Code logs, not the 30-day window, so this history keeps growing.
   function shippedWeeks(S) {
-    const shipped = S.tasks.filter((t) => t.shipped && t.shipped >= CLAUDE_LOGS_FROM && t.cost_usd > 0);
+    const shipped = S.tasks.filter((t) => t.shipped && t.shipped >= CLAUDE_LOGS_FROM && t.cost > 0);
     const weeks = [...new Set(shipped.map((t) => monday(t.shipped)))].sort();
     return { shipped, weeks, byWeek: new Map(weeks.map((w) => [w, shipped.filter((t) => monday(t.shipped) === w)])) };
   }
-  // After each task ships, the median Claude cost of the n most recent shipped tasks, so it starts at the nth.
+  // After each task ships, the median cost of the n most recent shipped tasks, so it starts at the nth.
   // Needs every task's ship time (shipped_at): ordering by ship day alone leaves same-day tasks in no order.
   const ROLL_N = 10;
   function rollingMedian(tasks, n) {
     if (!tasks.every((t) => t.shipped_at)) return [];
     const order = tasks.slice().sort((a, b) => a.shipped_at.localeCompare(b.shipped_at));
-    return order.slice(n - 1).map((t, i) => ({ task: t, value: median(order.slice(i, i + n).map((x) => x.cost_usd)) }));
+    return order.slice(n - 1).map((t, i) => ({ task: t, value: median(order.slice(i, i + n).map((x) => x.cost)) }));
   }
 
   function daysCopy(D, S) {
@@ -1829,7 +1845,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
     }
     const span = dayNum(S.lastDay) - dayNum(S.firstDay) + 1;
     const worked = [...byDay.values()].filter((v) => v > 0).length;
-    const copy = ['Claude Code worked on ', el('b', null, String(worked)), ' of the ' + span + ' days since ' + F.day(S.firstDay) + '. '];
+    const copy = ['Claude Code worked on ', el('b', null, String(worked)), ' of the last ' + span + ' days. '];
     const top = [...byDay.entries()].sort((a, b) => b[1] - a[1])[0];
     if (top) copy.push('The busiest was ' + F.dayLong(top[0]) + ', at ', el('b', null, F.usd(top[1])), '. ');
     // The trend line's first and latest points: weekly medians swing with how many tasks shipped.
@@ -1892,7 +1908,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
             + '<div style="color:#a8a294;margin-top:4px">after ' + esc(p.data.task.task) + ' shipped, ' + F.day(p.data.task.shipped) + '</div>';
           const t = p.data.task;
           return '<div style="max-width:260px;white-space:normal"><b>' + esc(t.task) + '</b> ' + esc(t.title) + '</div>'
-            + '<div style="color:#a8a294;margin-top:4px">' + F.usd(t.cost_usd) + ' Claude cost, shipped ' + F.day(t.shipped) + '</div>';
+            + '<div style="color:#a8a294;margin-top:4px">' + F.usd(t.cost) + ', shipped ' + F.day(t.shipped) + '</div>';
         },
       }),
       xAxis: [{
@@ -1907,7 +1923,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
           type: 'scatter', name: g.name, symbolSize: 9,
           itemStyle: { color: g.color, borderColor: '#131110', borderWidth: 2, opacity: 0.95 },
           emphasis: { scale: 1.6, itemStyle: { borderColor: '#efe9dc' } },
-          data: shipped.filter((t) => lead(t) === g.id).map((t) => ({ value: [cat(monday(t.shipped)), t.cost_usd], task: t })),
+          data: shipped.filter((t) => lead(t) === g.id).map((t) => ({ value: [cat(monday(t.shipped)), t.cost], task: t })),
         })),
         {
           // On a phone a week is ~50px wide: a shorter bar, and its figure moves to the tooltip.
@@ -1915,7 +1931,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
           lineStyle: { opacity: 0 }, itemStyle: { color: '#efe9dc' },
           label: { show: !narrow, position: 'right', distance: 6, color: '#efe9dc', fontFamily: 'Archivo, sans-serif', fontSize: 11,
             textBorderColor: '#131110', textBorderWidth: 3, formatter: (p) => F.usd(p.value[1]) },
-          data: weeks.map((w) => [cat(w), Math.round(median(byWeek.get(w).map((t) => t.cost_usd)) * 100) / 100]),
+          data: weeks.map((w) => [cat(w), Math.round(median(byWeek.get(w).map((t) => t.cost)) * 100) / 100]),
         },
         {
           // Each value holds until the next task ships, hence the steps.
@@ -2009,7 +2025,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
   }
 
   // ---------------------------------------------------------------- every task
-  const taskState = { sort: 'cost_usd', dir: -1, all: false };
+  const taskState = { sort: 'cost', dir: -1, all: false };
   const TASK_COLS = [
     { key: 'task', label: 'Task', render: (t) => {
       const s = el('span', 'code', t.kind === 'Commit' ? 'Direct commit' : t.kind === 'Branch' ? 'Unmerged branch' : t.task);
@@ -2034,14 +2050,15 @@ details.numbers[open] summary { margin-bottom: 10px; }
       }
       return wrap;
     }, sort: (t) => t.title },
-    { key: 'cost_usd', label: 'Claude cost', cls: 'num', render: (t) => {
+    { key: 'cost', label: 'Cost', cls: 'num', render: (t) => {
       const w = el('span', 'costbar');
       const bar = el('i');
-      bar.style.width = Math.max(2, (t.cost_usd / taskState.max) * 72) + 'px';
+      bar.style.width = Math.min(72, Math.max(2, (t.cost / taskState.max) * 72)) + 'px';
       bar.style.background = t.group ? GROUP[t.group].color : T.dim;
-      w.append(el('span', null, F.usd(t.cost_usd)), bar);
+      w.append(el('span', null, F.usd(t.cost)), bar);
+      w.title = 'Claude ' + F.usd(t.cost_usd) + ', GPT and Gemini about ' + F.usd(t.cost - t.cost_usd);
       return w;
-    }, sort: (t) => t.cost_usd },
+    }, sort: (t) => t.cost },
     { key: 'prompts', label: 'Prompts', cls: 'num', render: (t) => document.createTextNode(String(t.prompts)), sort: (t) => t.prompts },
     { key: 'commits', label: 'Commits', cls: 'num opt', render: (t) => document.createTextNode(t.commits == null ? '—' : String(t.commits)), sort: (t) => (t.commits == null ? -1 : t.commits) },
     { key: 'test_runs', label: 'Test runs', cls: 'num opt', render: (t) => document.createTextNode(t.test_runs ? t.test_runs + (t.test_failures ? ', ' + t.test_failures + ' failed' : '') : '—'), sort: (t) => t.test_runs },
@@ -2051,7 +2068,7 @@ details.numbers[open] summary { margin-bottom: 10px; }
   ];
   function taskTable(S) {
     taskState.rows = S.tasks;
-    taskState.max = Math.max(...S.tasks.map((t) => t.cost_usd)) || 1;
+    taskState.max = Math.max(...S.tasks.filter((t) => t.shipped).map((t) => t.cost)) || 1; // a branch that never shipped can dwarf them all
     const thead = el('thead');
     const hr = el('tr');
     TASK_COLS.forEach((c) => {
@@ -2117,6 +2134,9 @@ details.numbers[open] summary { margin-bottom: 10px; }
       by.set(key, (by.get(key) || 0) + tokensOf(r));
     }
     const months = [...new Set([...by.keys()].map((k) => k.split('|')[1]))].sort();
+    const codexFrom = D.daily.filter((r) => r.tool === 'Codex').map((r) => r.day).sort()[0];
+    $('#long-note').textContent = (codexFrom ? 'Codex logs go back to ' + F.day(codexFrom) + ', ' : '')
+      + 'Claude Code\'s continuous ones to ' + F.day(CLAUDE_LOGS_FROM) + '.';
     const chart = make('chart-history');
     chart.setOption(Object.assign(base(), {
       grid: { left: 52, right: 8, top: 40, bottom: 28 },

@@ -84,21 +84,28 @@ Claude Code was used. Each rule speaks only when the data backs it:
 
 - **Models**: Opus took 80%+ of Claude spend over 28 days, and shipped small or medium
   tasks cost Sonnet under 60% of what they cost Opus (at least 3 tasks each).
-- **Context**: replies read 150k+ tokens on average this week; otherwise a 20%+ drop is
-  noted as a trend.
+- **Context**: main-session replies read 150k+ tokens on average this week; otherwise a 20%+
+  drop is noted as a trend.
+- **Subagents**: 50+ subagent replies this week, reading 150k+ tokens on average and 30%+ more
+  than the week before. Names the task that made half of them or more. Kept apart from
+  Context because one task's subagents can move the average.
 - **Cache rebuilds**: 3+ rebuilds costing $1+ this week.
 - **CI**: first-time CI passes over the last 14 days at least 10 points below earlier
   tasks (a tip), or 10 points above (a trend). Needs 4+ tasks on each side.
-- **Rework**: 5+ later commits touched files from tasks shipped in the last 28 days.
+- **Rework**: 5+ later fixes to tasks shipped in the last 28 days. Counts tasks, since one fix
+  can touch several tasks' files.
 - **Spend, tools and the biggest task** (trends): this week's Claude spend against last
-  week's; a 2x swing in calls for a tool with 100+ calls; and a task started this week
+  week's, with the two weeks before for scale; a 2x swing in calls for a tool with 100+ calls; and a task started this week
   that cost twice the median shipped task or more.
 
 Tips come first, then trends, at most 8 in all.
 
 ## Cost per shipped task
 
-Straight after the waveform, "Cost per shipped task" shows the average Claude cost of the
+Every task cost on the page is all-in: Claude at list prices plus estimated GPT and Gemini work. Claude's
+cost alone reads as a saving whenever work moves to another AI (until 2026-12-01 the weekly medians did this).
+
+Straight after the waveform, "Cost per shipped task" shows the average cost of the
 shipped tasks each model led (`primary_model` in `out/tasks.json`), with a tick for the median.
 Buttons switch between all tasks, small and medium (S, M) and large (L, XL), since bigger jobs
 tend to go to some models more than others. Models that led fewer than 3 tasks are named in the
@@ -111,7 +118,7 @@ Gemini-led tasks appear too.
 OpenAI and Google models have no prices from a source this ledger trusts, so `EST_PRICES` in `ingest.py`
 holds estimates gathered from the web on 2026-11-24 (per million tokens: input, output, cached input).
 Codex and Antigravity rows in `out/daily.json` gain `est_cost_usd`; `out/prices.json` lists the rates
-with `estimated: true`. Only "Cost per shipped task" shows them; every other cost on the page is Claude.
+with `estimated: true`. Task costs include them; spend figures, The bill and By project are Claude only.
 
 - GPT-6.2 Sol and GPT-6.1 Sol ($2 / $10 / $0.10) and GPT-6.2 Astra ($8 / $40 / $0.40): OpenAI's GPT-6.2
   launch post. GPT-6 Astra ($10 / $50 / $1) is 25% above 6.2 Astra, as that post says.

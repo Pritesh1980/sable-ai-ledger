@@ -1267,11 +1267,14 @@ def insights(daily, tasks):
     window = lambda rows, lo, hi: [r for r in rows if lo <= age(r['day']) < hi]
     spend = lambda rows: sum(r['cost_usd'] or 0 for r in rows)
     replies = lambda rows: sum(r['replies'] for r in rows)
-    w0, w1, w2 = window(claude, 0, 7), window(claude, 7, 14), window(claude, 14, 21)
+    w0, w1, w2, w3 = (window(claude, lo, lo + 7) for lo in (0, 7, 14, 21))
+    # What every AI spent on a task: Claude at list prices, GPT and Gemini estimated. Claude's cost alone
+    # would read as a saving whenever the work moved to another AI.
+    all_in = lambda t: sum(t.get(k) or 0 for k in ('cost_usd', 'codex_cost_usd', 'gemini_cost_usd'))
     tips, trends = [], []
 
     # Spend: this week against last, and whether it keeps climbing.
-    c0, c1, c2 = spend(w0), spend(w1), spend(w2)
+    c0, c1, c2, c3 = spend(w0), spend(w1), spend(w2), spend(w3)
     if c1:
         change = c0 / c1 - 1
         title = ('Claude spend about level with the week before' if abs(change) < 0.1 else
@@ -1279,6 +1282,8 @@ def insights(daily, tasks):
         detail = '%s in the last 7 days, against %s.' % (_usd(c0), _usd(c1))
         if c0 > c1 > c2 > 0:
             detail += ' That is the third week running it has risen.'
+        elif c2 and c3:
+            detail += ' The two weeks before: %s and %s.' % (_usd(c2), _usd(c3))
         by_day = Counter()
         for r in w0:
             by_day[r['day']] += r['cost_usd'] or 0
@@ -1307,12 +1312,15 @@ def insights(daily, tasks):
             detail += '. Use /model sonnet for fixes and small features.'
             tips.append(dict(kind='tip', area='models', title='Try Sonnet for small and medium jobs', detail=detail))
 
-    # Context: how much each reply re-reads.
+    # Context: how much each main-session reply re-reads. Subagents are apart: one task that runs a lot of
+    # them can move the average, and starting a new session does nothing about that.
+    role = lambda rows, name: [r for r in rows if r['role'] == name]
     ctx = lambda rows: sum(context(r) for r in rows) / replies(rows) if replies(rows) else None
-    x0, x1 = ctx(w0), ctx(w1)
+    main0, sub0 = role(w0, 'main'), role(w0, 'subagent')
+    x0, x1 = ctx(main0), ctx(role(w1, 'main'))
     if x0 and x0 >= 150_000:
-        reread = sum(r['cache_read'] * PRICES[r['model']][2] for r in w0 if r['model'] in PRICES) / 1e6
-        detail = 'Each reply read %s tokens on average in the last 7 days%s.' % (
+        reread = sum(r['cache_read'] * PRICES[r['model']][2] for r in main0 if r['model'] in PRICES) / 1e6
+        detail = 'Each main-session reply read %s tokens on average in the last 7 days%s.' % (
             _tok(x0), ' (%s the week before)' % _tok(x1) if x1 else '')
         if c0:
             detail += ' Re-reading it was %s of Claude spend.' % _pct(reread / c0)
@@ -1320,8 +1328,18 @@ def insights(daily, tasks):
         tips.append(dict(kind='tip', area='context', title='Keep sessions to one task each', detail=detail))
     elif x0 and x1 and x0 < 0.8 * x1:
         trends.append(dict(kind='trend', area='context', title='Leaner sessions this week',
-                           detail='Each reply read %s tokens on average, down from %s the week before.' % (
+                           detail='Each main-session reply read %s tokens on average, down from %s the week before.' % (
                                _tok(x0), _tok(x1))))
+    s0, s1, n = ctx(sub0), ctx(role(w1, 'subagent')), replies(sub0)
+    if n >= 50 and s0 >= 150_000 and (not s1 or s0 >= 1.3 * s1):
+        detail = 'Each subagent reply read %s tokens on average in the last 7 days%s.' % (
+            _tok(s0), ' (%s the week before)' % _tok(s1) if s1 else '')
+        ran = [t for t in tasks if t.get('started') and 0 <= age(t['started']) < 7]
+        most = max(ran, key=lambda t: t.get('subagent_replies') or 0, default=None)
+        if most and (most.get('subagent_replies') or 0) >= n / 2:
+            detail += ' %s made %d of the %d.' % (most['task'], most['subagent_replies'], n)
+        detail += ' Give each subagent a narrow brief and only the files it needs.'
+        tips.append(dict(kind='tip', area='subagents', title='Keep subagents lean', detail=detail))
 
     # Cache rebuilds: resuming a big session after its cache expired.
     rebuilds = lambda rows: sum(r['rebuilds'] for r in rows)
@@ -1350,15 +1368,16 @@ def insights(daily, tasks):
                 '%s of tasks shipped in the last 14 days passed CI first time, up from %s before.' % (
                     _pct(pr), _pct(pe)))))
 
-    # Rework: shipped work whose files soon needed changing again.
-    reworked = sorted((t for t in tasks if t.get('rework') and t.get('shipped') and age(t['shipped']) < 28),
-                      key=lambda t: -t['rework'])
+    # Rework: shipped work whose files soon needed a fix. Counts tasks, because one fix can touch several
+    # tasks' files and adding the commits up would count it more than once.
+    recent = [t for t in tasks if t.get('shipped') and age(t['shipped']) < 28 and t.get('rework') is not None]
+    reworked = sorted((t for t in recent if t['rework']), key=lambda t: -t['rework'])
     if sum(t['rework'] for t in reworked) >= 5:
         worst = reworked[0]
         tips.append(dict(kind='tip', area='rework', title='Ask for tests on the tricky part up front', detail=(
-            '%d later commits changed files from %d tasks shipped in the last 28 days, most after %s (%d). Ask '
-            'Claude to test the risky part before it builds.' % (sum(t['rework'] for t in reworked), len(reworked), worst['task'],
-                                   worst['rework']))))
+            '%d of %d tasks shipped in the last 28 days had a later fix commit touch the same files, most %s (%d). '
+            'Ask Claude to test the risky part before it builds.' % (
+                len(reworked), len(recent), worst['task'], worst['rework']))))
 
     # Tools: a big swing between Claude Code, Codex and Antigravity.
     for tool in ('Claude Code', 'Codex', 'Antigravity'):
@@ -1370,14 +1389,14 @@ def insights(daily, tasks):
                 '%d calls in the last 7 days, against %d the week before.' % (a, b))))
 
     # The week's biggest task, when it stands well clear of the usual.
-    costed = [t['cost_usd'] for t in tasks if t.get('shipped') and t.get('cost_usd')]
-    this_week = [t for t in tasks if t.get('started') and age(t['started']) < 7 and t.get('cost_usd')]
+    costed = [all_in(t) for t in tasks if t.get('shipped') and all_in(t)]
+    this_week = [t for t in tasks if t.get('started') and age(t['started']) < 7 and all_in(t)]
     if costed and this_week:
-        big, usual = max(this_week, key=lambda t: t['cost_usd']), median(costed)
-        if big['cost_usd'] >= 2 * usual:
+        big, usual = max(this_week, key=all_in), median(costed)
+        if all_in(big) >= 2 * usual:
             trends.append(dict(kind='trend', area='tasks', title='Biggest task this week: %s' % big['task'], detail=(
-                '"%s" cost %s over %d replies, about %.0f times your median task (%s).' % (
-                    big['title'], _usd(big['cost_usd']), big['replies'], big['cost_usd'] / usual, _usd(usual)))))
+                '"%s" cost %s, about %.0f times your median task (%s).' % (
+                    big['title'], _usd(all_in(big)), all_in(big) / usual, _usd(usual)))))
 
     return dict(through=end, items=(tips + trends)[:8])
 

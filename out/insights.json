@@ -5,7 +5,13 @@
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each reply read 187k tokens on average in the last 7 days (164k the week before). Re-reading it was 43% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each main-session reply read 181k tokens on average in the last 7 days (175k the week before). Re-reading it was 34% of Claude spend. Start a new session, or /clear, for each new task."
+  },
+  {
+   "kind": "tip",
+   "area": "subagents",
+   "title": "Keep subagents lean",
+   "detail": "Each subagent reply read 221k tokens on average in the last 7 days (123k the week before). PR #259 made 115 of the 186. Give each subagent a narrow brief and only the files it needs."
   },
   {
    "kind": "tip",
@@ -17,19 +23,19 @@
    "kind": "tip",
    "area": "rework",
    "title": "Ask for tests on the tricky part up front",
-   "detail": "36 later commits changed files from 21 tasks shipped in the last 28 days, most after PR #200 (4). Ask Claude to test the risky part before it builds."
+   "detail": "21 of 62 tasks shipped in the last 28 days had a later fix commit touch the same files, most PR #200 (4). Ask Claude to test the risky part before it builds."
   },
   {
    "kind": "trend",
    "area": "spend",
    "title": "Claude spend up 53% on the week before",
-   "detail": "$93 in the last 7 days, against $61. Busiest day: Tue 24 Nov, at $46."
+   "detail": "$93 in the last 7 days, against $61. The two weeks before: $205 and $177. Busiest day: Tue 24 Nov, at $46."
   },
   {
    "kind": "trend",
    "area": "tasks",
    "title": "Biggest task this week: PR #259",
-   "detail": "\"feat(radar): prepare an offline show pack with verified photo readiness\" cost $13 over 138 replies, about 3 times your median task ($3.86)."
+   "detail": "\"feat(radar): prepare an offline show pack with verified photo readiness\" cost $14, about 3 times your median task ($4.53)."
   }
  ]
 }
