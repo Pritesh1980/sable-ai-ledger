@@ -64,7 +64,7 @@ CACHE_WRITE_1H = 2.0
 
 # GPT and Gemini have no prices here from their makers' own price lists, so these are estimates gathered from the web
 # on EST_PRICES_AS_OF (official announcements where found, price trackers otherwise; they disagree in places).
-# USD per million tokens: input, output, cached input. One rate per model, though some changed over time.
+# USD per million tokens: input, output, cached input. Today's rate; EST_CHANGES holds earlier rates where known.
 # The README's "Estimated GPT and Gemini costs" section says where each came from.
 EST_PRICES_AS_OF = '2026-11-24'
 EST_PRICES = {
@@ -77,11 +77,15 @@ EST_PRICES = {
     'gpt-6.1-sol': (2.0, 10.0, 0.10),
     'gpt-6.2-sol': (2.0, 10.0, 0.10),
     'gpt-6.2-astra': (8.0, 40.0, 0.40),
-    'gemini-4-argon': (2.0, 10.0, 0.10),
+    'gemini-4-argon': (4.0, 20.0, 0.20),
     'gemini-4-hydrogen': (1.50, 7.50, 0.075),
     'gemini-4-neon': (3.0, 15.0, 0.15),
     'gemini-3.1-pro': (2.0, 12.0, 0.20),
     'gemini-flash': (1.50, 7.50, 0.15),  # every Flash model, at Gemini 3.6 Flash's list rate
+}
+# Rates that changed: the day the rate above took effect, and the rate on every day before it.
+EST_CHANGES = {
+    'gemini-4-argon': ('2026-12-01', (2.0, 10.0, 0.10)),  # Google ended the introductory rate on 30 November
 }
 
 KINDS = ('input', 'cw5', 'cw1h', 'cache_read', 'output', 'thinking')
@@ -155,26 +159,51 @@ def cost(model, u):
             + u['cache_read'] * pcr + u['output'] * pout) / 1e6
 
 
-def est_price(model):
+def est_price(model, day=None):
+    """The estimated rate for a model on `day` (YYYY-MM-DD), or today's rate when no day is given."""
     if not model:
         return None
     if model in EST_PRICES:
-        return EST_PRICES[model]
+        since, before = EST_CHANGES.get(model, (None, None))
+        return before if day and since and day < since else EST_PRICES[model]
     if model.startswith('gemini') and 'flash' in model:
         return EST_PRICES['gemini-flash']
     return None
 
 
-def est_cost(model, u, fallback=None):
-    """Estimated cost of a GPT or Gemini call, or a Claude call made outside Claude Code (at list price). A model the
-    log doesn't name (Codex's 'unknown', its 'codex-auto-review' checker) takes the rate of `fallback`."""
+def est_cost(model, u, fallback=None, day=None):
+    """Estimated cost of a GPT or Gemini call made on `day`, or a Claude call made outside Claude Code (at list price).
+    A model the log doesn't name (Codex's 'unknown', its 'codex-auto-review' checker) takes the rate of `fallback`."""
     if model and model.startswith('claude'):
         return cost(model, u)
-    p = est_price(model) or est_price(fallback)
+    p = est_price(model, day) or est_price(fallback, day)
     if not p:
         return None
     pin, pout, pcr = p
     return ((u['input'] + u['cw5'] + u['cw1h']) * pin + u['cache_read'] * pcr + u['output'] * pout) / 1e6
+
+
+def price_rows():
+    """Every rate for out/prices.json: Claude's list prices, then the estimates."""
+    claude = [dict(model=m, input=p[0], output=p[1], cache_read=p[2], cache_write_5m=p[0] * CACHE_WRITE_5M,
+                   cache_write_1h=p[0] * CACHE_WRITE_1H, as_of=PRICES_AS_OF) for m, p in PRICES.items()]
+    return claude + est_price_rows()
+
+
+def est_price_rows():
+    """The estimates for out/prices.json. A rate that changed is listed twice: from the change, then before it."""
+    def row(m, p, **when):
+        return dict(model=m, input=p[0], output=p[1], cache_read=p[2], cache_write_5m=None, cache_write_1h=None,
+                    as_of=EST_PRICES_AS_OF, estimated=True, **when)
+    rows = []
+    for m, p in EST_PRICES.items():
+        if m in EST_CHANGES:
+            since, before = EST_CHANGES[m]
+            until = (date.fromisoformat(since) - timedelta(days=1)).isoformat()
+            rows += [row(m, p, since=since), row(m, before, until=until)]
+        else:
+            rows.append(row(m, p))
+    return rows
 
 
 def usage_of(u):
@@ -1530,9 +1559,10 @@ def build():
             codex_day[local_day(c['ts'])][c['model']] += sum(c['usage'][k] for k in ('input', 'cache_read', 'output'))
     for c in codex_rows:
         top = codex_day.get(local_day(c['ts']))
-        c['est'] = est_cost(c['model'], c['usage'], top.most_common(1)[0][0] if top else 'gpt-5.6-sol')
+        c['est'] = est_cost(c['model'], c['usage'], top.most_common(1)[0][0] if top else 'gpt-5.6-sol',
+                            local_day(c['ts']))
     for g in gemini_rows:
-        g['est'] = est_cost(g['model'], g['usage'])
+        g['est'] = est_cost(g['model'], g['usage'], day=local_day(g['ts']))
     for c in codex_rows:
         row = daily[(local_day(c['ts']), 'Codex', c['model'], c['role'], bool(c['task']), c['project'], '', '')]
         row['replies'] += 1
@@ -1687,10 +1717,7 @@ def build():
     task_rows.sort(key=lambda t: (t['started'] or '', t['task']), reverse=True)
 
 
-    prices = [dict(model=m, input=p[0], output=p[1], cache_read=p[2], cache_write_5m=p[0] * CACHE_WRITE_5M,
-                   cache_write_1h=p[0] * CACHE_WRITE_1H, as_of=PRICES_AS_OF) for m, p in PRICES.items()]
-    prices += [dict(model=m, input=p[0], output=p[1], cache_read=p[2], cache_write_5m=None, cache_write_1h=None,
-                    as_of=EST_PRICES_AS_OF, estimated=True) for m, p in EST_PRICES.items()]
+    prices = price_rows()
 
     os.makedirs(OUT, exist_ok=True)
     previous = os.path.join(OUT, 'daily.json')

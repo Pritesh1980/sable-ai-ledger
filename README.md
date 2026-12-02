@@ -128,15 +128,17 @@ with `estimated: true`. Task costs include them; spend figures, The bill and By 
 - GPT-5.6 Sol ($5 / $30 / $0.50), Terra ($2 / $12 / $0.20 after the July cut), Luna ($0.20 / $1.20 / $0.02),
   GPT-5.5 ($5 / $30 / $0.50): OpenAI's GPT-5.6 post and trackers. Sol ran a promotional $4 / $20 for a
   while from late August; the list rate is used.
-- Gemini 4 Argon ($2 / $10 / $0.10): Google's Gemini API pricing page, until 30 November 2026, when Google
-  doubles it. Hydrogen ($1.50 / $7.50 / $0.075) and Neon ($3 / $15 / $0.15): trackers only.
+- Gemini 4 Argon ($4 / $20 / $0.20 from 1 December 2026; $2 / $10 / $0.10 before, Google's introductory rate),
+  Hydrogen ($1.50 / $7.50 / $0.075) and Neon ($3 / $15 / $0.15): Google's Gemini API pricing page, checked
+  2 December 2026. The page doesn't date Argon's change; TechTimes and price trackers put it at 1 December.
 - Gemini 3.1 Pro ($2 / $12 / $0.20) and every Flash model at Gemini 3.6 Flash's list rate ($1.50 / $7.50 /
   $0.15): Google Cloud's Vertex AI price list.
 - Codex calls that don't name a model (`unknown`, and the `codex-auto-review` approval checker, which
   OpenAI doesn't charge ChatGPT sign-ins for) are priced as that day's busiest named Codex model.
 
-One rate per model, though some changed over time, and these are API prices: Codex and Antigravity run
-on subscriptions here, as Claude Code does. Update the table when prices change.
+A rate that changed is applied by day (`EST_CHANGES` in `ingest.py`); the rest have one rate, though some
+changed over time. These are API prices: Codex and Antigravity run on subscriptions here, as Claude Code
+does. Update the table when prices change.
 
 ## Antigravity and Gemini
 

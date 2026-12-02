@@ -1194,7 +1194,9 @@ button, input { font: inherit; color: inherit; }
       const tr = el('tr');
       const g = GROUP[groupOf(p.model)];
       const rate = (v) => (v == null ? '\u2014' : F.rate(v));
-      const name = p.estimated ? (p.model === 'gemini-flash' ? 'Gemini Flash (any)' : modelName(p.model)) + ', estimate'
+      // A rate that changed is listed twice, each row naming the days it covers.
+      const when = p.since ? ' from ' + F.day(p.since) : p.until ? ' to ' + F.day(p.until) : '';
+      const name = p.estimated ? (p.model === 'gemini-flash' ? 'Gemini Flash (any)' : modelName(p.model)) + when + ', estimate'
         : g.id === 'other' ? modelName(p.model) : g.name;
       tr.append(
         el('td', null, name),

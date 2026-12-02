@@ -872,3 +872,17 @@ class EstimatedCosts(unittest.TestCase):
 
     def test_claude_elsewhere_is_priced_at_list(self):
         self.assertAlmostEqual(ing.est_cost('claude-opus-5-5', self.U), ing.cost('claude-opus-5-5', self.U))
+
+    def test_argon_doubled_on_1_december(self):
+        # $2 input, $0.10 cached, $10 output to 30 November; $4, $0.20, $20 from 1 December
+        self.assertAlmostEqual(ing.est_cost('gemini-4-argon', self.U, day='2026-11-30'), 2 + 1 + 1)
+        self.assertAlmostEqual(ing.est_cost('gemini-4-argon', self.U, day='2026-12-01'), 4 + 2 + 2)
+
+    def test_without_a_day_the_current_rate_applies(self):
+        self.assertAlmostEqual(ing.est_cost('gemini-4-argon', self.U), 4 + 2 + 2)
+
+    def test_price_list_shows_both_argon_rates(self):
+        argon = [(r['input'], r['output'], r['cache_read'], r.get('since'), r.get('until'))
+                 for r in ing.est_price_rows() if r['model'] == 'gemini-4-argon']
+        self.assertEqual(argon, [(4.0, 20.0, 0.20, '2026-12-01', None), (2.0, 10.0, 0.10, None, '2026-11-30')])
+        self.assertTrue(all(r['estimated'] for r in ing.est_price_rows()))
