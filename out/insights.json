@@ -1,41 +1,47 @@
 {
- "through": "2026-11-30",
+ "through": "2026-12-01",
  "items": [
   {
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each main-session reply read 181k tokens on average in the last 7 days (175k the week before). Re-reading it was 34% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each main-session reply read 184k tokens on average in the last 7 days (187k the week before). Re-reading it was 26% of Claude spend. Start a new session, or /clear, for each new task."
   },
   {
    "kind": "tip",
    "area": "subagents",
    "title": "Keep subagents lean",
-   "detail": "Each subagent reply read 221k tokens on average in the last 7 days (123k the week before). PR #259 made 115 of the 186. Give each subagent a narrow brief and only the files it needs."
+   "detail": "Each subagent reply read 221k tokens on average in the last 7 days (129k the week before). PR #259 made 115 of the 186. Give each subagent a narrow brief and only the files it needs."
   },
   {
    "kind": "tip",
    "area": "rebuilds",
    "title": "Start fresh after a break instead of resuming",
-   "detail": "13 cache rebuilds cost $15 in the last 7 days (14 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
+   "detail": "9 cache rebuilds cost $12 in the last 7 days (20 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
   },
   {
    "kind": "tip",
    "area": "rework",
    "title": "Ask for tests on the tricky part up front",
-   "detail": "21 of 62 tasks shipped in the last 28 days had a later fix commit touch the same files, most PR #200 (4). Ask Claude to test the risky part before it builds."
+   "detail": "21 of 56 tasks shipped in the last 28 days had a later fix commit touch the same files, most PR #200 (4). Ask Claude to test the risky part before it builds."
   },
   {
    "kind": "trend",
    "area": "spend",
-   "title": "Claude spend up 53% on the week before",
-   "detail": "$93 in the last 7 days, against $61. The two weeks before: $205 and $177. Busiest day: Tue 24 Nov, at $46."
+   "title": "Claude spend down 32% on the week before",
+   "detail": "$66 in the last 7 days, against $97. The two weeks before: $136 and $247. Busiest day: Thu 26 Nov, at $21."
+  },
+  {
+   "kind": "trend",
+   "area": "tools",
+   "title": "Codex use down 89%",
+   "detail": "75 calls in the last 7 days, against 683 the week before."
   },
   {
    "kind": "trend",
    "area": "tasks",
    "title": "Biggest task this week: PR #259",
-   "detail": "\"feat(radar): prepare an offline show pack with verified photo readiness\" cost $14, about 3 times your median task ($4.53)."
+   "detail": "\"feat(radar): prepare an offline show pack with verified photo readiness\" cost $14, about 3 times your median task ($4.59)."
   }
  ]
 }
