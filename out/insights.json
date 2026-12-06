@@ -1,17 +1,17 @@
 {
- "through": "2026-12-04",
+ "through": "2026-12-05",
  "items": [
   {
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each main-session reply read 182k tokens on average in the last 7 days (187k the week before). Re-reading it was 28% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each main-session reply read 180k tokens on average in the last 7 days (187k the week before). Re-reading it was 28% of Claude spend. Start a new session, or /clear, for each new task."
   },
   {
    "kind": "tip",
    "area": "rebuilds",
    "title": "Start fresh after a break instead of resuming",
-   "detail": "27 cache rebuilds cost $35 in the last 7 days (16 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
+   "detail": "28 cache rebuilds cost $36 in the last 7 days (16 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
   },
   {
    "kind": "tip",
@@ -22,8 +22,8 @@
   {
    "kind": "trend",
    "area": "spend",
-   "title": "Claude spend up 17% on the week before",
-   "detail": "$121 in the last 7 days, against $103. The two weeks before: $110 and $248. Busiest day: Wed 2 Dec, at $43."
+   "title": "Claude spend up 18% on the week before",
+   "detail": "$122 in the last 7 days, against $104. That is the third week running it has risen. Busiest day: Wed 2 Dec, at $43."
   },
   {
    "kind": "trend",
