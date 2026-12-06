@@ -194,6 +194,26 @@ Codex began compressing old sessions to `.jsonl.zst`. Find the logs, or rerun wi
 
     python3 -m unittest -v
 
+The page has browser checks in `checks/`. Build the site, then run them with Node
+and any install of Playwright:
+
+    ./build-site.sh
+    PLAYWRIGHT=/path/to/node_modules/playwright node checks/page-check.js
+
+They load the page in Chromium at desktop, iPhone 15 and iPhone SE sizes. They check:
+
+- the page stays phone width and starts at the top
+- the week's figure is on the first screen
+- the spiral winds up, turns, and reads a call when you tap a dot
+- a week bar lights that week
+- with reduced motion, the spiral is drawn at once
+- with no WebGL, or with three.js blocked, the page still works without the spiral
+- the home-screen app still draws the spiral offline
+
+On a Mac they also load the page in WebKit, the engine iPhone Safari uses
+(`checks/webkit-check.swift`; set `SKIP_WEBKIT=1` to leave it out). Run them before
+pushing a page change. They end with `ALL PASS` or the number that failed.
+
 ## Version control
 
 This folder is a git repository, pushed to the GitHub repo
