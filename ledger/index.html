@@ -115,6 +115,25 @@ button, input { font: inherit; color: inherit; }
 .keys .when { width: 100%; color: var(--bone); }
 @media (max-width: 900px) { .lead { grid-template-columns: minmax(0, 1fr); } .lead-line { max-width: 34ch; } }
 
+/* the spiral: every call of the last 30 days in a band above the figure, drawn with three.js once the page is up.
+   Without WebGL the band never opens and the section is as it was. */
+.stage { position: relative; height: 0; }
+.stage.has-coil { height: clamp(270px, 72vw, 300px); margin: -8px 0 clamp(8px, 2vw, 20px); }
+@media (min-width: 901px) { .stage.has-coil { height: clamp(320px, 29vw, 400px); } }
+.stage canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.9s ease-out; touch-action: pan-y; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.stage.coil-ready canvas { opacity: 1; }
+.coil-hint { margin-top: 10px; max-width: 38ch; }
+.coil-hours { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.coil-hours span { position: absolute; left: 0; top: 0; font-size: var(--small); color: var(--ash); white-space: nowrap; opacity: 0; text-shadow: 0 0 10px var(--ink), 0 0 3px var(--ink), 0 0 1px var(--ink); }
+.coil-mark { position: absolute; z-index: 3; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 1.5px solid var(--bone); border-radius: 50%; pointer-events: none; }
+.coil-tip { z-index: 4; }
+@media (max-width: 900px) {
+  /* edge to edge on a phone: out over the page's side margins, by exactly their width */
+  .stage canvas { left: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); width: calc(100% + max(16px, env(safe-area-inset-left, 0px)) + max(16px, env(safe-area-inset-right, 0px))); }
+}
+@media (prefers-reduced-motion: reduce) { .stage canvas { transition: none; } }
+
 .minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: clamp(32px, 4vw, 52px); border-block: 1px solid var(--hairline); }
 .mini { padding: 16px 20px 18px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: end; }
 .mini + .mini { padding-left: 20px; border-left: 1px solid var(--hairline); }
@@ -240,10 +259,17 @@ button, input { font: inherit; color: inherit; }
 <main>
   <section class="wrap part" id="week" aria-label="This week">
     <p class="note scope" id="scope">Loading Claude Code, Codex and Antigravity usage.</p>
+    <div class="stage" id="stage">
+      <canvas id="coil" tabindex="-1" aria-hidden="true"></canvas>
+      <div class="coil-hours" id="coil-hours" aria-hidden="true"><span>midnight</span><span>6am</span><span>noon</span><span>6pm</span></div>
+      <span class="coil-mark" id="coil-mark" hidden></span>
+      <div class="wave-tip coil-tip" id="coil-tip" hidden aria-live="polite"></div>
+    </div>
     <div class="lead">
       <div>
         <p class="lead-num" id="wk-num">—</p>
         <p class="lead-line" id="wk-line"></p>
+        <p class="note coil-hint" id="coil-hint" hidden>Above: every call of the last 30 days, a turn a day out to today, noon at the front, this week lit. Drag to turn it, tap a dot to read it, or tap a week to light it.</p>
       </div>
       <div>
         <div class="bars" id="wk-bars" role="group" aria-label="Value used per week, by AI. Choose a week to see its figures."></div>
@@ -508,6 +534,7 @@ button, input { font: inherit; color: inherit; }
     minis(S);
     tips(D);
     initWave(D, S);
+    initCoil(D);
     whichAI(S);
     shippedList(S);
     folds(D, S);
@@ -594,6 +621,8 @@ button, input { font: inherit; color: inherit; }
     $('#wk-days').replaceChildren(...W.map((w) => el('span', null, F.day(w.to))));
     function pick(i) {
       bars.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
+      coil.week = [W[i].from, W[i].to];
+      if (coil.api) coil.api.highlight(W[i].from, W[i].to);
       $('#wk-legend').replaceChildren(el('li', 'when', span(W[i]) + (i === 7 ? '' : ', ' + F.usd0(W[i].total))), ...MAKERS.map((m) => {
         const li = el('li'), v = W[i].by[m.id], c = i ? change(v, W[i - 1].by[m.id]) : null;
         li.append(swatch(m.color), m.name + (m.id === 'claude' ? '' : ' (est.)') + ' ', el('b', null, F.usd0(v)));
@@ -846,12 +875,8 @@ button, input { font: inherit; color: inherit; }
   }
 
   const ROLES = ['', 'Subagent', 'Review', 'Auto-review'];
-  function setHover(i) {
-    wave.hover = i;
-    drawWave();
-    const tip = wave.tip;
-    if (i < 0) { tip.hidden = true; return; }
-    const r = wave.rows[i];
+  // What a tooltip says about one call; the waveform and the coil share it.
+  function callParts(r) {
     const model = wave.models[r[1]];
     const g = GROUP[waveGroup(r)];
     const when = new Date(r[0] * 1000).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -870,7 +895,14 @@ button, input { font: inherit; color: inherit; }
       const short = title && title.length > 70 ? title.slice(0, 69) + '…' : title;
       parts.push(el('div', 'task-line', key + (short && short !== key ? ': ' + short : '')));
     }
-    tip.replaceChildren(...parts);
+    return parts;
+  }
+  function setHover(i) {
+    wave.hover = i;
+    drawWave();
+    const tip = wave.tip;
+    if (i < 0) { tip.hidden = true; return; }
+    tip.replaceChildren(...callParts(wave.rows[i]));
     tip.hidden = false;
     const x = wave.padL + i * wave.step;
     const fw = wave.canvas.clientWidth;
@@ -878,6 +910,303 @@ button, input { font: inherit; color: inherit; }
     if (left + tip.offsetWidth > fw - 8) left = Math.max(8, x - tip.offsetWidth - 16);
     tip.style.left = left + 'px';
     tip.style.top = '8px';
+  }
+
+
+  // ---------------------------------------------------------------- the spiral
+  // Every call of the last 30 days above the week's figure: the waveform wound into a spiral, a turn a day from the
+  // centre out to today on the rim. Round the turn is the clock, as on a dial lying flat: midnight at the back, 6am
+  // right, noon at the front. Claude Code's calls rise above the disc and Codex and Antigravity's hang below it, as far
+  // as the tokens they read. Busy hours show as dense, bright arcs; the hours you sleep are the empty wedge.
+  // three.js loads once the page has drawn; with no WebGL, or no library, the figure stands alone as it did before.
+  const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+  const coil = { api: null, week: null };
+  const hexRGB = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+
+  function initCoil(D) {
+    let gl = null;
+    try {
+      gl = document.createElement('canvas').getContext('webgl2');
+      const lose = gl && gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+    } catch (e) { gl = null; }
+    if (!gl || !D.wave.rows.length || (navigator.connection && navigator.connection.saveData)) return;
+    const stage = $('#stage');
+    stage.classList.add('has-coil');
+    const later = window.requestIdleCallback || ((f) => setTimeout(f, 1));
+    later(() => import(THREE_URL)
+      .then((THREE) => { coil.api = buildCoil(THREE, D); })
+      .catch(() => stage.classList.remove('has-coil')), { timeout: 500 });
+  }
+
+  function buildCoil(THREE, D) {
+    const stage = $('#stage'), canvas = $('#coil'), tip = $('#coil-tip'), mark = $('#coil-mark');
+    const hours = [...$('#coil-hours').children];
+    const rows = D.wave.rows, N = rows.length;
+    // Calendar days from the first call to the last, so a quiet day still takes its turn.
+    const first = isoDay(rows[0][0]), last = isoDay(rows[N - 1][0]);
+    const dayAt = new Map();
+    let days = 0;
+    for (let d = first; d <= last; d = addDays(d, 1)) dayAt.set(d, days++);
+    const R0 = 0.34; // the oldest turn's radius; today's is 1
+    // One height scale for both sides, as in the waveform, so the same tokens stand as tall above as below.
+    const maxCtx = Math.max(wave.maxUp, wave.maxDown);
+
+    const aDay = new Float32Array(N), aY = new Float32Array(N), aSize = new Float32Array(N);
+    const aColor = new Float32Array(N * 3), pos = new Float32Array(N * 3);
+    const rgb = new Map(GROUPS.map((g) => [g.id, hexRGB(g.color)]));
+    rows.forEach((r, i) => {
+      const t = new Date(r[0] * 1000);
+      const d = dayAt.get(isoDay(r[0])) + (t.getHours() * 3600 + t.getMinutes() * 60 + t.getSeconds()) / 86400;
+      const k = Math.sqrt(r[3] / maxCtx);
+      const y = (r[2] === 0 ? 1 : -1) * (0.02 + 0.36 * k);
+      const rad = R0 + ((1 - R0) * d) / days, turn = (d % 1) * Math.PI * 2;
+      aDay[i] = d;
+      aY[i] = y;
+      aSize[i] = 2 + 5 * k; // bigger dot, more tokens read
+      aColor.set(rgb.get(waveGroup(r)), i * 3);
+      pos.set([rad * Math.sin(turn), y, -rad * Math.cos(turn)], i * 3);
+    });
+
+    const uniforms = {
+      uGrow: { value: REDUCED ? 1 : 0 }, uDays: { value: days }, uR0: { value: R0 }, uScale: { value: 1 },
+      uOn: { value: new THREE.Vector2(days - 7, days) }, uWas: { value: new THREE.Vector2(days - 7, days) }, uMix: { value: 1 },
+    };
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aDay', new THREE.BufferAttribute(aDay, 1));
+    geo.setAttribute('aY', new THREE.BufferAttribute(aY, 1));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(aSize, 1));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(aColor, 3));
+    const points = new THREE.Points(geo, new THREE.ShaderMaterial({
+      uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute float aDay;
+        attribute float aY;
+        attribute float aSize;
+        attribute vec3 aColor;
+        uniform float uGrow;
+        uniform float uDays;
+        uniform float uR0;
+        uniform float uScale;
+        uniform float uMix;
+        uniform vec2 uOn;
+        uniform vec2 uWas;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          // The month unfurls from the centre, oldest day first, each call swinging round into its hour.
+          float p = clamp(uGrow * 1.7 - aDay / uDays * 0.7, 0.0, 1.0);
+          float e = 1.0 - pow(1.0 - p, 3.0);
+          float turn = fract(aDay) * 6.2831853 - (1.0 - e) * 2.4;
+          float r = (uR0 + (1.0 - uR0) * aDay / uDays) * e;
+          vec4 mv = modelViewMatrix * vec4(r * sin(turn), aY * e, -r * cos(turn), 1.0);
+          gl_Position = projectionMatrix * mv;
+          float on = step(uOn.x, aDay) * step(aDay, uOn.y);
+          float was = step(uWas.x, aDay) * step(aDay, uWas.y);
+          float lit = mix(was, on, uMix);
+          // Days outside the chosen week dim right down and shrink a little: thousands of faint, overlapping dots
+          // would otherwise still add up to a glow.
+          gl_PointSize = aSize * mix(0.7, 1.0, lit) * uScale / -mv.z;
+          vAlpha = mix(0.045, 0.9, lit) * e;
+          vColor = aColor;
+        }`,
+      fragmentShader: `
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          if (d > 0.5) discard;
+          float glow = smoothstep(0.5, 0.0, d);
+          float core = smoothstep(0.26, 0.12, d);
+          gl_FragColor = vec4(vColor, vAlpha * (0.4 * glow * glow + 0.7 * core));
+        }`,
+    }));
+    points.frustumCulled = false;
+
+    // The spiral itself: time, on the disc that Claude's calls rise from and the others hang from.
+    const spinePts = [];
+    for (let k = 0; k <= days * 48; k++) {
+      const d = k / 48, a = (d % 1) * Math.PI * 2, rad = R0 + ((1 - R0) * d) / days;
+      spinePts.push(rad * Math.sin(a), 0, -rad * Math.cos(a));
+    }
+    const spineMat = new THREE.LineBasicMaterial({ color: new THREE.Color(T.dim), transparent: true, opacity: 0, depthWrite: false });
+    const spine = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(spinePts, 3)), spineMat);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+    renderer.setClearColor(0x000000, 0);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+    const group = new THREE.Group();
+    group.add(spine, points);
+    scene.add(group);
+    let yaw = 0, tilt = null, W = 1, H = 1;
+    const TILT = [0.12, 1.4];
+
+    function size() {
+      const rect = canvas.getBoundingClientRect();
+      W = Math.max(1, rect.width);
+      H = Math.max(1, rect.height);
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(W, H, false);
+      // A wide band gets a flatter view, so the spiral can grow wide without growing tall. Turned or tilted by hand,
+      // it keeps the view it was given; only its size follows the band.
+      const lean = W / H > 2.2 ? 0.34 : 0.62;
+      if (tilt == null) tilt = lean;
+      const tall = 2 * Math.sin(lean) + 0.55 * Math.cos(lean) + 0.24; // the disc, most of its tallest dots, the labels
+      const ppu = Math.min((0.9 * W) / 2.6, H / tall);
+      const dist = H / (2 * Math.tan((camera.fov * Math.PI) / 360) * ppu);
+      camera.aspect = W / H;
+      camera.position.set(0, 0, dist);
+      camera.near = Math.max(0.1, dist - 4);
+      camera.far = dist + 4;
+      camera.clearViewOffset();
+      camera.updateProjectionMatrix();
+      uniforms.uScale.value = dpr * dist;
+      hideTip();
+      draw();
+    }
+
+    const v = new THREE.Vector3();
+    const offset = () => {
+      const a = canvas.getBoundingClientRect(), b = stage.getBoundingClientRect();
+      return [a.left - b.left, a.top - b.top];
+    };
+    function place() {
+      const [ox, oy] = offset();
+      hours.forEach((s, k) => {
+        const a = (k / 4) * Math.PI * 2;
+        v.set(1.2 * Math.sin(a), 0, -1.2 * Math.cos(a)).applyMatrix4(group.matrixWorld);
+        // A label fades out as it turns to the back, where the tallest calls would cover it.
+        const facing = Math.max(0, Math.min(1, (v.z + 0.9) / 0.6));
+        v.project(camera);
+        // Turned side on, a label would run off the screen's edge: keep it inside.
+        const half = s.offsetWidth / 2 + 6;
+        const x = Math.max(ox + half, Math.min(ox + W - half, ox + ((v.x + 1) / 2) * W));
+        s.style.transform = 'translate(' + x.toFixed(1) + 'px,' + (oy + ((1 - v.y) / 2) * H).toFixed(1) + 'px) translate(-50%, -50%)';
+        s.style.opacity = String(facing * uniforms.uGrow.value);
+      });
+    }
+
+    const anim = { grow: REDUCED ? null : performance.now(), mix: null, vel: 0 };
+    let queued = 0, drag = null;
+    function draw() { if (!queued) queued = requestAnimationFrame(frame); }
+    function frame(now) {
+      queued = 0;
+      let more = false;
+      if (anim.grow != null) {
+        const x = Math.max(0, Math.min(1, (now - anim.grow) / 2400));
+        uniforms.uGrow.value = x;
+        if (x < 1) more = true; else anim.grow = null;
+      }
+      if (anim.mix != null) {
+        const x = Math.max(0, Math.min(1, (now - anim.mix) / 380));
+        uniforms.uMix.value = x;
+        if (x < 1) more = true; else anim.mix = null;
+      }
+      if (!drag && Math.abs(anim.vel) > 0.0005) { yaw += anim.vel; anim.vel *= 0.93; more = true; }
+      spineMat.opacity = 0.22 * uniforms.uGrow.value;
+      group.rotation.set(tilt, yaw, 0);
+      group.updateMatrixWorld();
+      renderer.render(scene, camera);
+      place();
+      if (more) draw();
+    }
+
+    function hideTip() { tip.hidden = true; mark.hidden = true; }
+    // The dot nearest the pointer; a dot on the near side of the coil beats one behind it.
+    function showAt(cx, cy, hover) {
+      if (uniforms.uGrow.value < 1) return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = cx - rect.left, my = cy - rect.top;
+      let best = -1, score = (hover ? 12 : 22) ** 2, bx = 0, by = 0;
+      for (let i = 0; i < N; i++) {
+        v.fromArray(pos, i * 3).applyMatrix4(group.matrixWorld);
+        const behind = v.z < -0.35;
+        v.project(camera);
+        const px = ((v.x + 1) / 2) * W, py = ((1 - v.y) / 2) * H;
+        const d = (px - mx) ** 2 + (py - my) ** 2 + (behind ? 160 : 0);
+        if (d < score) { score = d; best = i; bx = px; by = py; }
+      }
+      if (best < 0) { hideTip(); return; }
+      tip.replaceChildren(...callParts(rows[best]));
+      tip.hidden = false;
+      const [ox, oy] = offset();
+      const x = ox + bx, y = oy + by;
+      mark.hidden = false;
+      mark.style.left = x + 'px';
+      mark.style.top = y + 'px';
+      const sw = stage.clientWidth, sh = stage.clientHeight;
+      let left = x + 18;
+      if (left + tip.offsetWidth > sw) left = Math.max(0, x - tip.offsetWidth - 18);
+      tip.style.left = left + 'px';
+      tip.style.top = Math.max(0, Math.min(y - tip.offsetHeight / 2, sh - tip.offsetHeight)) + 'px';
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      drag = { x: e.clientX, y: e.clientY, moved: 0 };
+      anim.vel = 0;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* not every pointer can be captured */ }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drag) { if (e.pointerType === 'mouse') showAt(e.clientX, e.clientY, true); return; }
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      drag.moved += Math.abs(dx) + Math.abs(dy);
+      if (drag.moved < 5) return;
+      hideTip();
+      yaw += dx * 0.008;
+      anim.vel = REDUCED ? 0 : dx * 0.008;
+      if (e.pointerType === 'mouse') tilt = Math.max(TILT[0], Math.min(TILT[1], tilt + dy * 0.005));
+      draw();
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      if (!drag) return;
+      const tap = drag.moved < 5;
+      drag = null;
+      if (tap) { anim.vel = 0; showAt(e.clientX, e.clientY, false); }
+      draw();
+    });
+    canvas.addEventListener('pointercancel', () => { drag = null; anim.vel = 0; });
+    canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !drag) hideTip(); });
+    canvas.addEventListener('keydown', (e) => {
+      const turn = { ArrowLeft: [-0.2, 0], ArrowRight: [0.2, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key];
+      if (e.key === 'Escape') { hideTip(); return; }
+      if (!turn) return;
+      e.preventDefault();
+      hideTip();
+      yaw += turn[0];
+      tilt = Math.max(TILT[0], Math.min(TILT[1], tilt + turn[1]));
+      draw();
+    });
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); stage.classList.remove('coil-ready'); hours.forEach((s) => { s.style.opacity = '0'; }); });
+
+    const dayOf = (iso) => (dayAt.has(iso) ? dayAt.get(iso) : iso < first ? -1 : days);
+    function highlight(from, to) {
+      hideTip();
+      uniforms.uWas.value.copy(uniforms.uOn.value);
+      uniforms.uOn.value.set(dayOf(from), dayOf(to) + 1);
+      uniforms.uMix.value = REDUCED ? 1 : 0;
+      anim.mix = REDUCED ? null : performance.now();
+      draw();
+    }
+    if (coil.week) {
+      uniforms.uOn.value.set(dayOf(coil.week[0]), dayOf(coil.week[1]) + 1);
+      uniforms.uWas.value.copy(uniforms.uOn.value);
+    }
+
+    canvas.tabIndex = 0;
+    canvas.removeAttribute('aria-hidden');
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', 'Every call of the last 30 days, ' + N.toLocaleString('en') + ' in all, as a spiral: a turn a day from the centre '
+      + 'out to today, laid out like a clock with noon at the front. Arrow keys turn and tilt it. Every call, further down, shows the same calls.');
+    new ResizeObserver(size).observe(stage);
+    size();
+    stage.classList.add('coil-ready');
+    $('#coil-hint').hidden = false;
+    return { highlight };
   }
 
 

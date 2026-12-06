@@ -1,11 +1,12 @@
 // Offline fallback for the home-screen app. Everything is network-first, so an open with signal always
 // shows the newest page and data; the cache only answers when the network does not. The CDN scripts are
 // pinned to exact versions, so those are served from the cache first.
-const CACHE = 'ledger-v2';
+const CACHE = 'ledger-v3';
 const DATA = ['daily', 'tasks', 'prices', 'waveform', 'meta', 'insights'].map((n) => 'data/' + n + '.json');
 const PRECACHE = [
   './', 'app.js', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png', ...DATA,
   'https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js', // one fold's chart: kept so that fold opens offline too
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js', // draws the coil behind the week's figure
 ];
 const PINNED = new Set(['cdn.jsdelivr.net', 'fonts.gstatic.com']);
 const RUNTIME = new Set([location.hostname, 'fonts.googleapis.com']);

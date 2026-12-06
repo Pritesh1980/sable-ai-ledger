@@ -114,6 +114,11 @@ Gemini section, calendar, context line, weekly scatter, monthly chart and Codex 
 - A rate needs 5 tasks and a median 3, or it is blank. "Fixed later" judges only tasks that have had the full 14
   days a fix is looked for: a newer one has had no time to need one, and would flatter whoever led it.
 - One colour, one meaning: red is Claude (and Opus), teal GPT, violet Gemini, gold Sonnet, blue Fable.
+- The spiral above the week's figure is every call of the last 30 days (`out/waveform.json`) drawn with three.js:
+  a turn a day from the centre out to today, laid like a clock face with noon at the front, Claude Code's calls
+  rising above the disc and Codex and Antigravity's hanging below, as far as the tokens they read. A week's bar
+  lights that week's turns. three.js (pinned, about 170 KB over the wire) loads after the figure has drawn, and
+  the service worker keeps it for offline. With no WebGL, or no library, the band never opens.
 
 ## Estimated GPT and Gemini costs
 
