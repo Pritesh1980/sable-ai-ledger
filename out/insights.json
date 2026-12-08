@@ -5,13 +5,13 @@
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each main-session reply read 197k tokens on average in the last 7 days (181k the week before). Re-reading it was 30% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each main-session reply read 192k tokens on average in the last 7 days (181k the week before). Re-reading it was 30% of Claude spend. Start a new session, or /clear, for each new task."
   },
   {
    "kind": "tip",
    "area": "rebuilds",
    "title": "Start fresh after a break instead of resuming",
-   "detail": "33 cache rebuilds cost $42 in the last 7 days (13 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
+   "detail": "37 cache rebuilds cost $45 in the last 7 days (13 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
   },
   {
    "kind": "tip",
@@ -22,14 +22,14 @@
   {
    "kind": "trend",
    "area": "spend",
-   "title": "Claude spend up 57% on the week before",
-   "detail": "$146 in the last 7 days, against $93. That is the third week running it has risen. Busiest day: Wed 2 Dec, at $43."
+   "title": "Claude spend up 71% on the week before",
+   "detail": "$159 in the last 7 days, against $93. That is the third week running it has risen. Busiest day: Wed 2 Dec, at $43."
   },
   {
    "kind": "trend",
    "area": "tasks",
    "title": "Biggest task this week: PR #265",
-   "detail": "\"data(radar): confirm 2027 dates and seed Tattoo Freeze & Brighton line-ups\" cost $14, about 3 times your median task ($4.59)."
+   "detail": "\"data(radar): confirm 2027 dates and seed Tattoo Freeze & Brighton line-ups\" cost $14, about 3 times your median task ($4.60)."
   }
  ]
 }
