@@ -1,5 +1,5 @@
 {
- "through": "2026-12-09",
+ "through": "2026-12-10",
  "items": [
   {
    "kind": "tip",
@@ -11,37 +11,37 @@
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each main-session reply read 183k tokens on average in the last 7 days (188k the week before). Re-reading it was 33% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each main-session reply read 190k tokens on average in the last 7 days (182k the week before). Re-reading it was 34% of Claude spend. Start a new session, or /clear, for each new task."
   },
   {
    "kind": "tip",
    "area": "rebuilds",
    "title": "Start fresh after a break instead of resuming",
-   "detail": "26 cache rebuilds cost $28 in the last 7 days (19 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
+   "detail": "24 cache rebuilds cost $25 in the last 7 days (21 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
   },
   {
    "kind": "tip",
    "area": "rework",
    "title": "Ask for tests on the tricky part up front",
-   "detail": "28 of 64 tasks shipped two to six weeks ago had a fix touch the same files within 14 days, most PR #166 (8). Ask Claude to test the risky part before it builds."
+   "detail": "24 of 60 tasks shipped two to six weeks ago had a fix touch the same files within 14 days, most PR #200 (4). Ask Claude to test the risky part before it builds."
   },
   {
    "kind": "trend",
    "area": "spend",
-   "title": "Claude spend up 38% on the week before",
-   "detail": "$129 in the last 7 days, against $93. The two weeks before: $101 and $116. Busiest day: Sun 6 Dec, at $31."
+   "title": "Claude spend up 20% on the week before",
+   "detail": "$112 in the last 7 days, against $93. The two weeks before: $118 and $116. Busiest day: Sun 6 Dec, at $31."
   },
   {
    "kind": "trend",
    "area": "tools",
-   "title": "Codex use up 2.6x",
-   "detail": "357 calls in the last 7 days, against 135 the week before."
+   "title": "Codex use down 55%",
+   "detail": "149 calls in the last 7 days, against 329 the week before."
   },
   {
    "kind": "trend",
    "area": "tasks",
    "title": "Biggest task this week: PR #287",
-   "detail": "\"feat(brief): send wall photos and favourites into ideas\" cost $19, about 4 times your median task ($4.61)."
+   "detail": "\"feat(brief): send wall photos and favourites into ideas\" cost $20, about 4 times your median task ($4.61)."
   }
  ]
 }
