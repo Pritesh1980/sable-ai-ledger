@@ -1,23 +1,23 @@
 {
- "through": "2026-12-10",
+ "through": "2026-12-11",
  "items": [
   {
    "kind": "tip",
    "area": "models",
    "title": "Try Sonnet for small and medium jobs",
-   "detail": "Opus took 80% of Claude spend in the last 28 days, yet small and medium tasks cost a median $2.30 on Opus and $1.09 on Sonnet. Use /model sonnet for fixes and small features."
+   "detail": "Opus took 83% of Claude spend in the last 28 days, yet small and medium tasks cost a median $2.30 on Opus and $1.09 on Sonnet. Use /model sonnet for fixes and small features."
   },
   {
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each main-session reply read 190k tokens on average in the last 7 days (182k the week before). Re-reading it was 34% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each main-session reply read 190k tokens on average in the last 7 days (182k the week before). Re-reading it was 36% of Claude spend. Start a new session, or /clear, for each new task."
   },
   {
    "kind": "tip",
    "area": "rebuilds",
    "title": "Start fresh after a break instead of resuming",
-   "detail": "24 cache rebuilds cost $25 in the last 7 days (21 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
+   "detail": "19 cache rebuilds cost $22 in the last 7 days (27 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
   },
   {
    "kind": "tip",
@@ -28,14 +28,14 @@
   {
    "kind": "trend",
    "area": "spend",
-   "title": "Claude spend up 20% on the week before",
-   "detail": "$112 in the last 7 days, against $93. The two weeks before: $118 and $116. Busiest day: Sun 6 Dec, at $31."
+   "title": "Claude spend down 26% on the week before",
+   "detail": "$89 in the last 7 days, against $121. The two weeks before: $103 and $110. Busiest day: Sun 6 Dec, at $31."
   },
   {
    "kind": "trend",
    "area": "tools",
-   "title": "Codex use down 55%",
-   "detail": "149 calls in the last 7 days, against 329 the week before."
+   "title": "Codex use down 68%",
+   "detail": "120 calls in the last 7 days, against 375 the week before."
   },
   {
    "kind": "trend",
