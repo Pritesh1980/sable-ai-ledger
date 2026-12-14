@@ -18,6 +18,9 @@ jobs:
   # artifact yet (actions/deploy-pages, "Intermittent No artifacts named github-pages", Oct-Nov 2026).
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
     steps:
       - uses: actions/checkout@v4
 
