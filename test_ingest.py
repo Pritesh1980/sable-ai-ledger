@@ -409,6 +409,12 @@ class Antigravity(unittest.TestCase):
         self.assertEqual(m('Gemini 4 Argon (High)'), 'gemini-4-argon')
         # Claude through Antigravity uses Claude Code's ids, so the two add up
         self.assertEqual(m('Claude Opus 5.5 (High)'), 'claude-opus-5-5')
+        self.assertEqual(m('Foo (a) (b)  '), 'foo-(a)')
+        self.assertEqual(m('Foo (a) bar'), 'foo-(a)-bar')
+        self.assertEqual(m('Foo (a))'), 'foo-(a))')
+        self.assertEqual(m('Foo ()'), 'foo')
+        self.assertEqual(m('  (only)  '), '')
+        self.assertEqual(m('Gemini   3.6   Flash (Low)'), 'gemini-3.6-flash')
 
     def test_unnamed_generations_borrow_the_name_seen_for_their_code(self):
         gens = [ing.antigravity_generation(generation(code=1072)),

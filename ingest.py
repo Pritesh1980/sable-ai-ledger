@@ -766,7 +766,12 @@ def antigravity_model(name):
     m = re.match(r'^Orchestrator \((\w+)\)$', name.strip())
     if m:
         return 'gemini-4-' + m.group(1).lower()
-    slug = re.sub(r'\s+', '-', re.sub(r'\s*\([^)]*\)\s*$', '', name).strip().lower())
+    base = name.strip()
+    if base.endswith(')') and '(' in base:
+        prefix, tail = base.rsplit('(', 1)
+        if ')' not in tail[:-1]:
+            base = prefix.rstrip()
+    slug = '-'.join(base.lower().split())
     return slug.replace('.', '-') if slug.startswith('claude-') else slug
 
 
