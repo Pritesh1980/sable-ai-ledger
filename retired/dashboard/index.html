@@ -174,7 +174,7 @@
         <h2>Median task cost by kind of work</h2>
         <p class="au-note">Comparing within one kind of task is fairer, because harder work tends to go to the bigger model. Each cell shows the median Claude cost, or tokens for Codex, and how many tasks it covers.</p>
         <div class="au-table-wrap">
-          <table class="au-table" id="tbl-by-type"><thead></thead><tbody></tbody></table>
+          <table class="au-table" id="tbl-by-type"><thead><tr><th scope="col">Kind of work</th></tr></thead><tbody></tbody></table>
         </div>
       </article>
       <article class="au-card" id="card-tools">
@@ -1003,10 +1003,12 @@ dash.calc('codex_roles', {
         const types = [...typeN.keys()].sort((a, b) => typeN.get(b) - typeN.get(a));
         const head = document.createElement('tr');
         const th0 = document.createElement('th');
+        th0.scope = 'col';
         th0.textContent = 'Kind of work';
         head.appendChild(th0);
         cols.forEach((c) => {
           const th = document.createElement('th');
+          th.scope = 'col';
           th.className = 'num';
           th.textContent = label(c);
           head.appendChild(th);

@@ -291,7 +291,7 @@ button, input { font: inherit; color: inherit; }
       <p class="note find">Each bar is one call in the last 30 days, as tall as the tokens it read. A ramp is a session re-reading more as it grows. Quiet days take less room. Tap or point at a bar to read it.</p>
     </div>
     <figure class="wave">
-      <canvas id="wave" tabindex="0" role="img" aria-label="Waveform of every model call in the last 30 days: Claude Code above the line, Codex and Antigravity below it"></canvas>
+      <canvas id="wave" tabindex="0" role="slider" aria-roledescription="waveform slider" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" aria-label="Waveform of every model call in the last 30 days: Claude Code above the line, Codex and Antigravity below it"></canvas>
       <div class="wave-tip" id="wave-tip" hidden aria-live="polite"></div>
       <figcaption class="wrap"><ul class="legend" id="wave-legend"></ul></figcaption>
     </figure>
@@ -305,7 +305,7 @@ button, input { font: inherit; color: inherit; }
       <div class="seg" role="group" aria-label="Kind of work" id="ais-kind"></div>
       <div class="seg" role="group" aria-label="Size of task" id="ais-size"></div>
     </div>
-    <div class="tbl-wrap"><table class="tbl" id="tbl-ais"></table></div>
+    <div class="tbl-wrap"><table class="tbl" id="tbl-ais"><thead><tr><th scope="col">Led by</th><th scope="col" class="num">Tasks</th><th scope="col" class="num">Typical cost</th><th scope="col" class="num">CI first time</th><th scope="col" class="num">Fixed later</th></tr></thead><tbody></tbody></table></div>
   </section>
 
   <section class="wrap part" id="shipped" aria-labelledby="ship-h">
@@ -326,7 +326,7 @@ button, input { font: inherit; color: inherit; }
       <details id="fold-cost"><summary>Where Claude's cost went</summary><div class="fold">
         <p class="note" id="cost-note"></p>
         <div class="chart" id="chart-sankey" style="height: 420px" role="img" aria-label="Claude cost in the last 30 days, from model to kind of token. The table below has the figures."></div>
-        <div class="tbl-wrap"><table class="tbl" id="tbl-sankey"></table></div>
+        <div class="tbl-wrap"><table class="tbl" id="tbl-sankey"><thead><tr><th scope="col">Model</th><th scope="col" class="num">Total</th></tr></thead><tbody></tbody></table></div>
       </div></details>
       <details id="fold-rounds"><summary>Rounds per task</summary><div class="fold">
         <p class="note" id="cycles-copy"></p>
@@ -335,7 +335,7 @@ button, input { font: inherit; color: inherit; }
       </div></details>
       <details id="fold-projects"><summary>By project</summary><div class="fold">
         <p class="note" id="projects-note"></p>
-        <div class="tbl-wrap"><table class="tbl" id="tbl-projects"></table></div>
+        <div class="tbl-wrap"><table class="tbl" id="tbl-projects"><thead><tr><th scope="col">Project</th><th scope="col" class="num">Calls</th><th scope="col" class="num">Claude cost</th><th scope="col" class="num">Claude tokens</th><th scope="col" class="num">Codex tokens</th><th scope="col" class="num">Antigravity tokens</th></tr></thead><tbody></tbody></table></div>
       </div></details>
       <details id="fold-defs"><summary>What the words mean</summary><div class="fold">
         <dl class="defs">
@@ -355,7 +355,7 @@ button, input { font: inherit; color: inherit; }
       </div></details>
       <details id="fold-prices"><summary>Prices used</summary><div class="fold">
         <p class="note">US dollars per million tokens.</p>
-        <div class="tbl-wrap"><table class="tbl" id="tbl-prices"></table></div>
+        <div class="tbl-wrap"><table class="tbl" id="tbl-prices"><thead><tr><th scope="col">Model</th><th scope="col" class="num">Input</th><th scope="col" class="num">Output</th><th scope="col" class="num">Cache read</th><th scope="col" class="num opt">5-minute write</th><th scope="col" class="num opt">1-hour write</th></tr></thead><tbody></tbody></table></div>
       </div></details>
     </div>
   </section>
@@ -694,6 +694,13 @@ button, input { font: inherit; color: inherit; }
     wave.canvas = $('#wave');
     wave.tip = $('#wave-tip');
     const n = W.rows.length;
+    if (!n) {
+      ['role', 'tabindex', 'aria-roledescription', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-valuetext']
+        .forEach((a) => wave.canvas.removeAttribute(a));
+      return;
+    }
+    wave.canvas.setAttribute('aria-valuemax', String(n));
+    wave.canvas.setAttribute('aria-valuenow', String(n));
     wave.maxUp = Math.max(1, ...W.rows.filter((r) => r[2] === 0).map((r) => r[3]));
     wave.maxDown = Math.max(1, ...W.rows.filter((r) => r[2] !== 0).map((r) => r[3]));
     // Indices per colour, so each colour is one fillStyle change.
@@ -901,8 +908,15 @@ button, input { font: inherit; color: inherit; }
     wave.hover = i;
     drawWave();
     const tip = wave.tip;
-    if (i < 0) { tip.hidden = true; return; }
-    tip.replaceChildren(...callParts(wave.rows[i]));
+    if (i < 0) { tip.hidden = true; wave.canvas.removeAttribute('aria-valuetext'); return; }
+    const r = wave.rows[i];
+    const g = GROUP[waveGroup(r)];
+    const model = wave.models[r[1]];
+    const when = new Date(r[0] * 1000).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const who = WAVE_TOOLS[r[2]] + ', ' + (g.id === 'agy' ? modelName(model) : g.id === 'codex' || g.id === 'other' ? model : g.name);
+    wave.canvas.setAttribute('aria-valuenow', String(i + 1));
+    wave.canvas.setAttribute('aria-valuetext', `${when}, ${who}, ${F.big(r[3])} tokens read`);
+    tip.replaceChildren(...callParts(r));
     tip.hidden = false;
     const x = wave.padL + i * wave.step;
     const fw = wave.canvas.clientWidth;
@@ -1286,7 +1300,7 @@ button, input { font: inherit; color: inherit; }
   const KIND_NAMES = { feat: 'Feature', fix: 'Fix', refactor: 'Refactor', test: 'Tests', docs: 'Docs', chore: 'Chore', perf: 'Speed', ci: 'CI', build: 'Build', style: 'Style', revert: 'Revert' };
   const SHIP_SHOWN = 8;
   // "feat(radar): prepare a show pack (#12)" reads better as "Prepare a show pack", with the kind beside it.
-  const plain = (title) => cap(title.replace(/^[a-z]+(\([^)]*\))?!?:\s*/, '').replace(/\s*\(#\d+\)$/, ''));
+  const plain = (title) => cap(title.replace(/^[a-z]+(?:\([^)]*\))?!?:\s*/, '').trimEnd().replace(/\(#\d+\)$/, '').trimEnd());
   function shippedList(S) {
     const at = (t) => t.shipped_at || t.shipped || t.started || '';
     const done = S.tasks.filter((t) => t.shipped).sort((a, b) => at(b).localeCompare(at(a)));
@@ -1423,7 +1437,11 @@ button, input { font: inherit; color: inherit; }
     // the numbers behind it
     const tbl = $('#tbl-sankey');
     const head = el('tr');
-    ['Model', ...S.KINDS, 'Total'].forEach((h, i) => head.appendChild(el('th', i ? 'num' : null, h)));
+    ['Model', ...S.KINDS, 'Total'].forEach((h, i) => {
+      const th = el('th', i ? 'num' : null, h);
+      th.scope = 'col';
+      head.appendChild(th);
+    });
     const thead = el('thead');
     thead.appendChild(head);
     const tbody = el('tbody');
@@ -1500,7 +1518,11 @@ button, input { font: inherit; color: inherit; }
     $('#projects-note').textContent = 'Every call since ' + F.day(first) + ', by the folder it ran in.';
     const thead = el('thead');
     const hr = el('tr');
-    ['Project', 'Calls', 'Claude cost', 'Claude tokens', 'Codex tokens', 'Antigravity tokens'].forEach((h, i) => hr.appendChild(el('th', i ? 'num' : null, h)));
+    ['Project', 'Calls', 'Claude cost', 'Claude tokens', 'Codex tokens', 'Antigravity tokens'].forEach((h, i) => {
+      const th = el('th', i ? 'num' : null, h);
+      th.scope = 'col';
+      hr.appendChild(th);
+    });
     thead.appendChild(hr);
     const tbody = el('tbody');
     rows.forEach(([name, p]) => {
@@ -1516,7 +1538,11 @@ button, input { font: inherit; color: inherit; }
   function priceTable(D) {
     const thead = el('thead');
     const hr = el('tr');
-    ['Model', 'Input', 'Output', 'Cache read', '5-minute write', '1-hour write'].forEach((h, i) => hr.appendChild(el('th', i ? (i > 3 ? 'num opt' : 'num') : null, h)));
+    ['Model', 'Input', 'Output', 'Cache read', '5-minute write', '1-hour write'].forEach((h, i) => {
+      const th = el('th', i ? (i > 3 ? 'num opt' : 'num') : null, h);
+      th.scope = 'col';
+      hr.appendChild(th);
+    });
     thead.appendChild(hr);
     const tbody = el('tbody');
     D.prices.forEach((p) => {
