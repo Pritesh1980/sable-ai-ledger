@@ -1,41 +1,41 @@
 {
- "through": "2026-12-13",
+ "through": "2026-12-14",
  "items": [
   {
    "kind": "tip",
    "area": "models",
    "title": "Try Sonnet for small and medium jobs",
-   "detail": "Opus took 94% of Claude spend in the last 28 days, yet small and medium tasks cost a median $2.43 on Opus and $1.09 on Sonnet. Use /model sonnet for fixes and small features."
+   "detail": "Opus took 95% of Claude spend in the last 28 days, yet small and medium tasks cost a median $2.43 on Opus and $1.09 on Sonnet. Use /model sonnet for fixes and small features."
   },
   {
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each main-session reply read 200k tokens on average in the last 7 days (193k the week before). Re-reading it was 33% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each main-session reply read 203k tokens on average in the last 7 days (192k the week before). Re-reading it was 29% of Claude spend. Start a new session, or /clear, for each new task."
   },
   {
    "kind": "tip",
    "area": "rebuilds",
    "title": "Start fresh after a break instead of resuming",
-   "detail": "21 cache rebuilds cost $27 in the last 7 days (35 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
+   "detail": "22 cache rebuilds cost $29 in the last 7 days (37 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
   },
   {
    "kind": "tip",
    "area": "rework",
    "title": "Ask for tests on the tricky part up front",
-   "detail": "24 of 60 tasks shipped two to six weeks ago had a fix touch the same files within 14 days, most PR #200 (4). Ask Claude to test the risky part before it builds."
+   "detail": "24 of 61 tasks shipped two to six weeks ago had a fix touch the same files within 14 days, most PR #200 (4). Ask Claude to test the risky part before it builds."
   },
   {
    "kind": "trend",
    "area": "spend",
    "title": "Claude spend about level with the week before",
-   "detail": "$146 in the last 7 days, against $149. The two weeks before: $95 and $61. Busiest day: Fri 11 Dec, at $34."
+   "detail": "$150 in the last 7 days, against $159. The two weeks before: $93 and $61. Busiest day: Fri 11 Dec, at $34."
   },
   {
    "kind": "trend",
    "area": "tasks",
    "title": "Biggest task this week: PR #302",
-   "detail": "\"feat(boards): find patterns in favourites and keep them as Boards\" cost $29, about 6 times your median task ($4.62)."
+   "detail": "\"feat(boards): find patterns in favourites and keep them as Boards\" cost $33, about 7 times your median task ($4.62)."
   }
  ]
 }
