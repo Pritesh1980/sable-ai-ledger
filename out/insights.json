@@ -11,13 +11,13 @@
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each main-session reply read 209k tokens on average in the last 7 days (189k the week before). Re-reading it was 32% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each main-session reply read 209k tokens on average in the last 7 days (189k the week before). Re-reading it was 31% of Claude spend. Start a new session, or /clear, for each new task."
   },
   {
    "kind": "tip",
    "area": "rebuilds",
    "title": "Start fresh after a break instead of resuming",
-   "detail": "29 cache rebuilds cost $35 in the last 7 days (25 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
+   "detail": "30 cache rebuilds cost $37 in the last 7 days (25 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
   },
   {
    "kind": "tip",
@@ -28,20 +28,20 @@
   {
    "kind": "trend",
    "area": "spend",
-   "title": "Claude spend up 47% on the week before",
-   "detail": "$171 in the last 7 days, against $116. That is the third week running it has risen. Busiest day: Tue 15 Dec, at $37."
+   "title": "Claude spend up 49% on the week before",
+   "detail": "$173 in the last 7 days, against $116. That is the third week running it has risen. Busiest day: Tue 15 Dec, at $37."
   },
   {
    "kind": "trend",
    "area": "tools",
-   "title": "Codex use up 4.8x",
-   "detail": "803 calls in the last 7 days, against 166 the week before."
+   "title": "Codex use up 5.0x",
+   "detail": "833 calls in the last 7 days, against 166 the week before."
   },
   {
    "kind": "trend",
    "area": "tasks",
    "title": "Biggest task this week: PR #302",
-   "detail": "\"feat(boards): find patterns in favourites and keep them as Boards\" cost $33, about 7 times your median task ($4.62)."
+   "detail": "\"feat(boards): find patterns in favourites and keep them as Boards\" cost $33, about 7 times your median task ($4.63)."
   }
  ]
 }
