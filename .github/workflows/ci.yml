@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["out/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Empty on forks, Dependabot PRs, and until the secret is added, which
+      # skips the SonarQube Cloud step below rather than failing CI.
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          # SonarQube Cloud's new-code detection and blame need full history.
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run unit tests
+        run: python3 -m unittest -v
+      - name: Check shell scripts
+        run: bash -n refresh.sh && sh -n build-site.sh
+      - name: Build site
+        run: sh build-site.sh
+      # CI-based analysis (sonar-project.properties): turn OFF Automatic Analysis
+      # in SonarQube Cloud (Administration → Analysis method) once SONAR_TOKEN is set.
+      - name: SonarQube Cloud scan
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@ba9859eae8dd6bd29e412f25ddbbef3d032000f4 # v8.2.2
