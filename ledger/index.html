@@ -935,7 +935,7 @@ button, input { font: inherit; color: inherit; }
   // three.js loads once the page has drawn; with no WebGL, or no library, the figure stands alone as it did before.
   const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
   const coil = { api: null, week: null };
-  const hexRGB = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  const hexRGB = (h) => [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16) / 255);
 
   function initCoil(D) {
     let gl = null;
