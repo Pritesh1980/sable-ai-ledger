@@ -11,13 +11,19 @@
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each main-session reply read 237k tokens on average in the last 7 days (216k the week before). Re-reading it was 40% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each main-session reply read 246k tokens on average in the last 7 days (216k the week before). Re-reading it was 40% of Claude spend. Start a new session, or /clear, for each new task."
+  },
+  {
+   "kind": "tip",
+   "area": "subagents",
+   "title": "Keep subagents lean",
+   "detail": "Each subagent reply read 162k tokens on average in the last 7 days (119k the week before). Give each subagent a narrow brief and only the files it needs."
   },
   {
    "kind": "tip",
    "area": "rebuilds",
    "title": "Start fresh after a break instead of resuming",
-   "detail": "11 cache rebuilds cost $9.50 in the last 7 days (27 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
+   "detail": "16 cache rebuilds cost $9.50 in the last 7 days (27 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
   },
   {
    "kind": "tip",
@@ -34,14 +40,8 @@
   {
    "kind": "trend",
    "area": "tools",
-   "title": "Claude Code use down 63%",
-   "detail": "660 calls in the last 7 days, against 1761 the week before."
-  },
-  {
-   "kind": "trend",
-   "area": "tools",
-   "title": "Antigravity use down 87%",
-   "detail": "66 calls in the last 7 days, against 513 the week before."
+   "title": "Antigravity use down 85%",
+   "detail": "79 calls in the last 7 days, against 513 the week before."
   }
  ]
 }
