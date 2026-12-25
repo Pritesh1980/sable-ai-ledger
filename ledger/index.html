@@ -30,12 +30,12 @@
   --rest: #57514a; /* bars that are context for the one that matters */
   /* One colour, one meaning, on every chart: red is Claude (and Opus, its main model), teal GPT, violet Gemini.
      Gold and blue are Claude's other models. Validated on --ink on every pair: CVD 9.9, normal vision 18.5. */
-  --m-opus55: #c94434;
+  --m-opus: #c94434;
   --m-codex: #0e9a94;
-  --m-sonnet55: #b3910b;
-  --m-fable52: #3552bc;
+  --m-sonnet: #b3910b;
+  --m-fable: #3552bc;
   --m-gemini: #927fe7;
-  --m-other: #6f6a60; /* grey on purpose: models no longer in use */
+  --m-other: #6f6a60; /* grey on purpose: Haiku and anything unnamed, a sliver of the calls */
   --display: 'Marcellus', 'Trajan Pro', 'Times New Roman', serif;
   --ui: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
   --small: 0.875rem;
@@ -373,22 +373,24 @@ button, input { font: inherit; color: inherit; }
   const T = { ink: cssv('--ink'), hair: cssv('--hairline'), bone: cssv('--bone'), ash: cssv('--ash'), dim: cssv('--dim'), ui: cssv('--ui') };
 
   // Model groups in their fixed palette order. Colour follows the model, never its rank.
+  // Claude is grouped by family, whatever the version, so a new Opus is Opus the day it arrives.
   const GROUPS = [
-    { id: 'claude-opus-5-5', name: 'Opus 5.5', color: cssv('--m-opus55') },
-    { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5', color: cssv('--m-sonnet55') },
-    { id: 'claude-fable-5-2', name: 'Fable 5.2', color: cssv('--m-fable52') },
+    { id: 'claude-opus', name: 'Opus', color: cssv('--m-opus') },
+    { id: 'claude-sonnet', name: 'Sonnet', color: cssv('--m-sonnet') },
+    { id: 'claude-fable', name: 'Fable', color: cssv('--m-fable') },
     { id: 'codex', name: 'Codex', color: cssv('--m-codex') },
     { id: 'agy', name: 'Antigravity', color: cssv('--m-gemini') },
     { id: 'other', name: 'Other models', color: cssv('--m-other') },
   ];
   const GROUP = Object.fromEntries(GROUPS.map((g) => [g.id, g]));
+  const familyOf = (m) => m.split('-').slice(0, 2).join('-'); // claude-opus-5-6 -> claude-opus
   const groupOf = (m) => (!m ? 'other' : m.startsWith('gpt-') || m.startsWith('codex') ? 'codex'
-    : m.startsWith('gemini') ? 'agy' : GROUP[m] ? m : 'other');
+    : m.startsWith('gemini') ? 'agy' : GROUP[familyOf(m)] ? familyOf(m) : 'other');
   // In the waveform those two are tools; as the lead on a task they are the models that wrote it.
   const LEAD = (id) => (id === 'codex' ? 'GPT' : id === 'agy' ? 'Gemini' : GROUP[id].name);
 
   const MAKERS = [
-    { id: 'claude', name: 'Claude', color: cssv('--m-opus55') },
+    { id: 'claude', name: 'Claude', color: cssv('--m-opus') },
     { id: 'openai', name: 'GPT', color: cssv('--m-codex') },
     { id: 'gemini', name: 'Gemini', color: cssv('--m-gemini') },
   ];
@@ -684,6 +686,14 @@ button, input { font: inherit; color: inherit; }
   // Row tool codes from ingest.py: 0 Claude Code (above the line), 1 Codex and 2 Antigravity (below it).
   // Claude Code is coloured by model; the other two by tool.
   const WAVE_TOOLS = ['Claude Code', 'Codex', 'Antigravity'];
+  // Release days, from the maker's own page. Add a line here when a model comes out: the waveform marks it
+  // while its day is in the window, once the model has made RELEASE_SHARE of the calls shown.
+  const RELEASES = [
+    { model: 'claude-opus-5-6', day: '2026-12-21' }, // platform.claude.com/docs, the model's overview page
+    { model: 'claude-sonnet-5-6', day: '2026-12-21' }, // same
+  ];
+  const RELEASE_SHARE = 0.05;
+  const waveWho = (r) => WAVE_TOOLS[r[2]] + ', ' + (r[2] === 1 ? wave.models[r[1]] : modelName(wave.models[r[1]]));
   const waveGroup = (r) => (r[2] === 1 ? 'codex' : r[2] === 2 ? 'agy' : groupOf(wave.models[r[1]]));
   function initWave(D, S) {
     const W = D.wave;
@@ -718,6 +728,20 @@ button, input { font: inherit; color: inherit; }
       const d = isoDay(r[0]);
       if (d !== prev) { wave.days.push([i, d]); prev = d; }
     });
+    // Each release sits at the first call of its day. Models released together share a line.
+    const calls = new Map();
+    W.rows.forEach((r) => { const m = W.models[r[1]]; calls.set(m, (calls.get(m) || 0) + 1); });
+    const marks = new Map();
+    for (const { model, day } of RELEASES) {
+      const at = wave.days.find(([, d]) => d >= day);
+      if (!at || day < wave.days[0][1] || (calls.get(model) || 0) < n * RELEASE_SHARE) continue;
+      marks.set(day, { i: at[0], day, names: [...(marks.has(day) ? marks.get(day).names : []), modelName(model)] });
+    }
+    wave.releases = [...marks.values()];
+    if (wave.releases.length) {
+      wave.canvas.setAttribute('aria-label', wave.canvas.getAttribute('aria-label') + '. Marked: '
+        + wave.releases.map((m) => listed(m.names) + ' released ' + F.day(m.day)).join('; '));
+    }
 
     const legend = $('#wave-legend');
     const present = GROUPS.filter((g) => byColor.has(g.id));
@@ -864,6 +888,27 @@ button, input { font: inherit; color: inherit; }
         lastLabel = x;
       }
     }
+    // releases: a dashed line with its name beside it, on whichever side has room
+    ctx.font = '600 12px ' + T.ui;
+    for (const m of wave.releases) {
+      if (m.i > n) continue;
+      const x = Math.round(padL + m.i * step) + 0.5, text = listed(m.names) + ' released';
+      ctx.strokeStyle = T.bone;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x, 22);
+      ctx.lineTo(x, h - 28);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const left = x + 8 + ctx.measureText(text).width > w - padR;
+      ctx.textAlign = left ? 'right' : 'left';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = T.ink;
+      ctx.strokeText(text, x + (left ? -7 : 7), 30);
+      ctx.fillStyle = T.bone;
+      ctx.fillText(text, x + (left ? -7 : 7), 30);
+    }
     // scrub line
     if (wave.hover >= 0) {
       const r = rows[wave.hover];
@@ -884,12 +929,10 @@ button, input { font: inherit; color: inherit; }
   const ROLES = ['', 'Subagent', 'Review', 'Auto-review'];
   // What a tooltip says about one call; the waveform and the coil share it.
   function callParts(r) {
-    const model = wave.models[r[1]];
     const g = GROUP[waveGroup(r)];
     const when = new Date(r[0] * 1000).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     const who = el('div', 'who');
-    const name = WAVE_TOOLS[r[2]] + ', ' + (g.id === 'agy' ? modelName(model) : g.id === 'codex' || g.id === 'other' ? model : g.name);
-    who.append(swatch(g.color), name + (ROLES[r[7]] ? ' (' + ROLES[r[7]].toLowerCase() + ')' : ''));
+    who.append(swatch(g.color), waveWho(r) + (ROLES[r[7]] ? ' (' + ROLES[r[7]].toLowerCase() + ')' : ''));
     const row = (a, b) => {
       const d = el('div', 'row');
       d.append(el('span', null, a), el('span', null, b));
@@ -910,10 +953,8 @@ button, input { font: inherit; color: inherit; }
     const tip = wave.tip;
     if (i < 0) { tip.hidden = true; wave.canvas.removeAttribute('aria-valuetext'); return; }
     const r = wave.rows[i];
-    const g = GROUP[waveGroup(r)];
-    const model = wave.models[r[1]];
     const when = new Date(r[0] * 1000).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    const who = WAVE_TOOLS[r[2]] + ', ' + (g.id === 'agy' ? modelName(model) : g.id === 'codex' || g.id === 'other' ? model : g.name);
+    const who = waveWho(r);
     wave.canvas.setAttribute('aria-valuenow', String(i + 1));
     wave.canvas.setAttribute('aria-valuetext', `${when}, ${who}, ${F.big(r[3])} tokens read`);
     tip.replaceChildren(...callParts(r));
@@ -1320,7 +1361,7 @@ button, input { font: inherit; color: inherit; }
         what.appendChild(a);
       } else what.textContent = t.kind === 'Branch' ? t.title : plain(t.title);
       const ref = t.kind === 'Commit' ? 'Commit' : t.kind === 'Branch' ? 'Branch' : t.task;
-      meta.append(el('span', null, ref), el('span', null, KIND_NAMES[t.type] || 'Other'), el('span', null, t.group ? (t.group === 'other' ? modelName(t.primary_model) : LEAD(t.group)) : 'No lead'),
+      meta.append(el('span', null, ref), el('span', null, KIND_NAMES[t.type] || 'Other'), el('span', null, t.group ? (t.group === 'codex' || t.group === 'agy' ? LEAD(t.group) : modelName(t.primary_model)) : 'No lead'),
         el('span', null, F.day(t.shipped || t.started)));
       const cost = el('span', 'cost', t.cost > 0 ? F.usd(t.cost) : '—');
       cost.title = 'Claude ' + F.usd(t.cost_usd) + ', GPT and Gemini about ' + F.usd(t.cost - t.cost_usd);
@@ -1390,21 +1431,24 @@ button, input { font: inherit; color: inherit; }
 
   // ---------------------------------------------------------------- where Claude's cost went (sankey)
   function sankey(S) {
-    // Models under 3% of the bill fold into one node, so small labels don't pile up.
-    const folded = new Map();
-    for (const [m, a] of S.byModel) {
-      const key = sum(a) < S.total * 0.03 ? 'other' : m;
-      const acc = folded.get(key) || [0, 0, 0, 0, 0];
-      a.forEach((v, i) => { acc[i] += v; });
-      folded.set(key, acc);
-    }
+    // One node per family, and families under 3% of the bill fold into one, so small labels don't pile up.
+    const gather = (entries, keyOf) => {
+      const out = new Map();
+      for (const [m, a] of entries) {
+        const key = keyOf(m, a), acc = out.get(key) || [0, 0, 0, 0, 0];
+        a.forEach((v, i) => { acc[i] += v; });
+        out.set(key, acc);
+      }
+      return out;
+    };
+    const folded = gather(gather(S.byModel, groupOf), (g, a) => (sum(a) < S.total * 0.03 ? 'other' : g));
     const models = [...folded.entries()].map(([m, a]) => [m, a, sum(a)]).sort((x, y) => (x[0] === 'other') - (y[0] === 'other') || y[2] - x[2]);
     const nodes = [];
     const links = [];
     const tableRows = [];
     for (const [m, a, t] of models) {
       if (t < 1) continue;
-      const g = GROUP[groupOf(m)];
+      const g = GROUP[m];
       const name = g.name;
       nodes.push({ name, itemStyle: { color: g.color }, value: t });
       a.forEach((v, i) => { if (v > 0.005) links.push({ source: name, target: S.KINDS[i], value: v }); });
@@ -1547,12 +1591,11 @@ button, input { font: inherit; color: inherit; }
     const tbody = el('tbody');
     D.prices.forEach((p) => {
       const tr = el('tr');
-      const g = GROUP[groupOf(p.model)];
       const rate = (v) => (v == null ? '\u2014' : F.rate(v));
       // A rate that changed is listed twice, each row naming the days it covers.
       const when = p.since ? ' from ' + F.day(p.since) : p.until ? ' to ' + F.day(p.until) : '';
       const name = p.estimated ? (p.model === 'gemini-flash' ? 'Gemini Flash (any)' : modelName(p.model)) + when + ', estimate'
-        : g.id === 'other' ? modelName(p.model) : g.name;
+        : modelName(p.model);
       tr.append(
         el('td', null, name),
         el('td', 'num', rate(p.input)), el('td', 'num', rate(p.output)), el('td', 'num', rate(p.cache_read)),
