@@ -26,8 +26,11 @@ class Cost(unittest.TestCase):
         u = dict(input=m, cw5=m, cw1h=m, cache_read=m, output=m, thinking=0)
         # Opus 5.5: input 4 + 5-min write 5 + 1-hour write 8 + read 0.20 + output 20
         self.assertAlmostEqual(ing.cost('claude-opus-5-5', u), 37.20)
-        # Sonnet 5.5: 2 + 2.5 + 4 + 0.20 + 10
-        self.assertAlmostEqual(ing.cost('claude-sonnet-5-5', u), 18.70)
+        # Sonnet 5.5: 2 + 2.5 + 4 + 0.10 + 10
+        self.assertAlmostEqual(ing.cost('claude-sonnet-5-5', u), 18.60)
+        # The 5.6 models kept those prices.
+        self.assertAlmostEqual(ing.cost('claude-opus-5-6', u), 37.20)
+        self.assertAlmostEqual(ing.cost('claude-sonnet-5-6', u), 18.60)
 
     def test_unknown_model_has_no_cost(self):
         self.assertIsNone(ing.cost('gpt-6-sol', dict(input=1, cw5=0, cw1h=0, cache_read=0, output=1)))
