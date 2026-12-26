@@ -1,47 +1,53 @@
 {
- "through": "2026-12-25",
+ "through": "2026-12-26",
  "items": [
   {
    "kind": "tip",
    "area": "models",
    "title": "Try Sonnet for small and medium jobs",
-   "detail": "Opus took 96% of Claude spend in the last 28 days, yet small and medium tasks cost a median $2.49 on Opus and $1.09 on Sonnet. Use /model sonnet for fixes and small features."
+   "detail": "Opus took 98% of Claude spend in the last 28 days, yet small and medium tasks cost a median $2.30 on Opus and $0.91 on Sonnet. Use /model sonnet for fixes and small features."
   },
   {
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each main-session reply read 337k tokens on average in the last 7 days (201k the week before). Re-reading it was 12% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each main-session reply read 330k tokens on average in the last 7 days (198k the week before). Re-reading it was 16% of Claude spend. Start a new session, or /clear, for each new task."
   },
   {
    "kind": "tip",
    "area": "subagents",
    "title": "Keep subagents lean",
-   "detail": "Each subagent reply read 186k tokens on average in the last 7 days (117k the week before). Give each subagent a narrow brief and only the files it needs."
+   "detail": "Each subagent reply read 186k tokens on average in the last 7 days (123k the week before). Give each subagent a narrow brief and only the files it needs."
   },
   {
    "kind": "tip",
    "area": "rebuilds",
    "title": "Start fresh after a break instead of resuming",
-   "detail": "24 cache rebuilds cost $2.72 in the last 7 days (25 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
+   "detail": "28 cache rebuilds cost $33 in the last 7 days (21 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
   },
   {
    "kind": "tip",
    "area": "rework",
    "title": "Ask for tests on the tricky part up front",
-   "detail": "17 of 53 tasks shipped two to six weeks ago had a fix touch the same files within 14 days, most PR #265 (2). Ask Claude to test the risky part before it builds."
+   "detail": "14 of 49 tasks shipped two to six weeks ago had a fix touch the same files within 14 days, most PR #265 (2). Ask Claude to test the risky part before it builds."
   },
   {
    "kind": "trend",
    "area": "spend",
-   "title": "Claude spend down 96% on the week before",
-   "detail": "$5.88 in the last 7 days, against $139. The two weeks before: $123 and $121. Busiest day: Mon 21 Dec, at $5.05."
+   "title": "Claude spend up 244% on the week before",
+   "detail": "$385 in the last 7 days, against $112. The two weeks before: $145 and $122. Busiest day: Tue 22 Dec, at $98."
   },
   {
    "kind": "trend",
    "area": "tools",
-   "title": "Codex use down 78%",
-   "detail": "187 calls in the last 7 days, against 866 the week before."
+   "title": "Codex use down 62%",
+   "detail": "177 calls in the last 7 days, against 467 the week before."
+  },
+  {
+   "kind": "trend",
+   "area": "tasks",
+   "title": "Biggest task this week: Commit 749f427",
+   "detail": "\"fix(offline): keep the saved app when its host misbehaves\" cost $28, about 6 times your median task ($4.61)."
   }
  ]
 }
