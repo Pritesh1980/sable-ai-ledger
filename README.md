@@ -176,6 +176,8 @@ changed), and pushes to https://github.com/Pritesh1980/sable-ai-ledger. That pus
 the Pages workflow. It waits up to 5 minutes for the network (a run that starts on wake can beat it), and
 if the ingest's shrink guard stops it, tries once more 3 minutes later, since a conversation
 being written can read short. It shows a macOS notification if anything fails.
+It also shows one naming any Claude model with usage but no entry in `PRICES`, which would otherwise count as $0.
+The data is still published, and the notification comes back each run until the price is added.
 
 If the Mac sleeps all day, the page shows the previous day's data until the next run.
 Change the page itself by committing `ledger/index.html` and pushing.

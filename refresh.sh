@@ -33,6 +33,12 @@ if ! "$PY" ingest.py; then
   sleep 180
   "$PY" ingest.py
 fi
+# A Claude model with no price counts as $0 and makes the week look cheap. Say so,
+# and carry on: the rest of the data is still worth publishing.
+UNPRICED="$("$PY" -c 'import json; print(", ".join(json.load(open("out/meta.json")).get("unpriced", [])))' || true)"
+if [[ -n "$UNPRICED" ]]; then
+  notify "No price for $UNPRICED, so it counts as \$0. Add it to ingest.py."
+fi
 # out/meta.json stamps the run time the page shows as "Last updated", so it
 # changes every run: every run commits and redeploys, even with no new usage.
 git add out

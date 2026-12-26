@@ -1438,6 +1438,13 @@ def insights(daily, tasks):
     return dict(through=end, items=(tips + trends)[:8])
 
 
+def unpriced(rows):
+    """Claude models with usage but no entry in PRICES. Their calls add up as $0, which reads as a cheap week, so
+    refresh.sh raises a notification naming them. Odd names are left out: these go into an AppleScript string."""
+    return sorted({r['model'] for r in rows
+                   if re.match(r'claude-[a-z0-9.-]+$', r['model'] or '') and r['model'] not in PRICES})
+
+
 def refresh_stamp(now):
     """out/meta.json: when this ingest ran. The page shows it as "Last updated", so a
     refresh that found no new usage still shows it ran."""
@@ -1754,9 +1761,12 @@ def build():
         json.dump(tips, f, indent=1)
     print('  out/insights.json  %d tips and trends through %s' % (len(tips['items']), tips['through']))
     stamp = refresh_stamp(datetime.now(timezone.utc))
+    stamp['unpriced'] = unpriced(daily_rows)
     with open(os.path.join(OUT, 'meta.json'), 'w') as f:
         json.dump(stamp, f)
     print('  out/meta.json  refreshed %s' % stamp['refreshed'])
+    if stamp['unpriced']:
+        print('No price for %s, so counted as $0. Add to PRICES in ingest.py.' % ', '.join(stamp['unpriced']))
 
     # ---- summary for the terminal
     total = sum(r['cost'] or 0 for r in replies)

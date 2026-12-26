@@ -895,3 +895,15 @@ class EstimatedCosts(unittest.TestCase):
                  for r in ing.est_price_rows() if r['model'] == 'gemini-4-argon']
         self.assertEqual(argon, [(4.0, 20.0, 0.20, '2026-12-01', None), (2.0, 10.0, 0.10, None, '2026-11-30')])
         self.assertTrue(all(r['estimated'] for r in ing.est_price_rows()))
+
+
+class Unpriced(unittest.TestCase):
+    def test_names_claude_models_with_usage_and_no_price(self):
+        rows = [day_row('2026-12-21', model='claude-opus-9'), day_row('2026-12-22', model='claude-opus-9'),
+                day_row('2026-12-22', model='claude-haiku-9'), day_row('2026-12-22', model='claude-opus-5-6')]
+        self.assertEqual(ing.unpriced(rows), ['claude-haiku-9', 'claude-opus-9'])
+
+    def test_leaves_out_other_makers_and_odd_names(self):
+        rows = [day_row('2026-12-22', tool='Codex', model='gpt-9', cost_usd=None), day_row('2026-12-22', model='unknown'),
+                day_row('2026-12-22', model='claude-x" & (do shell script "id")')]
+        self.assertEqual(ing.unpriced(rows), [])
