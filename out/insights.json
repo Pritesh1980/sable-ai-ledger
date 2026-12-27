@@ -1,47 +1,47 @@
 {
- "through": "2026-12-26",
+ "through": "2026-12-27",
  "items": [
   {
    "kind": "tip",
    "area": "models",
    "title": "Try Sonnet for small and medium jobs",
-   "detail": "Opus took 98% of Claude spend in the last 28 days, yet small and medium tasks cost a median $2.30 on Opus and $0.91 on Sonnet. Use /model sonnet for fixes and small features."
+   "detail": "Opus took 99% of Claude spend in the last 28 days, yet small and medium tasks cost a median $2.30 on Opus and $0.91 on Sonnet. Use /model sonnet for fixes and small features."
   },
   {
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each main-session reply read 330k tokens on average in the last 7 days (198k the week before). Re-reading it was 16% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each main-session reply read 319k tokens on average in the last 7 days (204k the week before). Re-reading it was 16% of Claude spend. Start a new session, or /clear, for each new task."
   },
   {
    "kind": "tip",
    "area": "subagents",
    "title": "Keep subagents lean",
-   "detail": "Each subagent reply read 186k tokens on average in the last 7 days (123k the week before). Give each subagent a narrow brief and only the files it needs."
+   "detail": "Each subagent reply read 185k tokens on average in the last 7 days (127k the week before). Give each subagent a narrow brief and only the files it needs."
   },
   {
    "kind": "tip",
    "area": "rebuilds",
    "title": "Start fresh after a break instead of resuming",
-   "detail": "28 cache rebuilds cost $33 in the last 7 days (21 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
+   "detail": "32 cache rebuilds cost $36 in the last 7 days (19 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
   },
   {
    "kind": "tip",
    "area": "rework",
    "title": "Ask for tests on the tricky part up front",
-   "detail": "14 of 49 tasks shipped two to six weeks ago had a fix touch the same files within 14 days, most PR #265 (2). Ask Claude to test the risky part before it builds."
+   "detail": "11 of 43 tasks shipped two to six weeks ago had a fix touch the same files within 14 days, most PR #265 (2). Ask Claude to test the risky part before it builds."
   },
   {
    "kind": "trend",
    "area": "spend",
-   "title": "Claude spend up 244% on the week before",
-   "detail": "$385 in the last 7 days, against $112. The two weeks before: $145 and $122. Busiest day: Tue 22 Dec, at $98."
+   "title": "Claude spend up 377% on the week before",
+   "detail": "$397 in the last 7 days, against $83. The two weeks before: $143 and $149. Busiest day: Tue 22 Dec, at $98."
   },
   {
    "kind": "trend",
    "area": "tools",
-   "title": "Codex use down 62%",
-   "detail": "177 calls in the last 7 days, against 467 the week before."
+   "title": "Claude Code use up 2.8x",
+   "detail": "2442 calls in the last 7 days, against 866 the week before."
   },
   {
    "kind": "trend",
