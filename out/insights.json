@@ -11,7 +11,7 @@
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each main-session reply read 319k tokens on average in the last 7 days (204k the week before). Re-reading it was 16% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each main-session reply read 311k tokens on average in the last 7 days (204k the week before). Re-reading it was 16% of Claude spend. Start a new session, or /clear, for each new task."
   },
   {
    "kind": "tip",
@@ -23,7 +23,7 @@
    "kind": "tip",
    "area": "rebuilds",
    "title": "Start fresh after a break instead of resuming",
-   "detail": "32 cache rebuilds cost $36 in the last 7 days (19 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
+   "detail": "36 cache rebuilds cost $40 in the last 7 days (19 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
   },
   {
    "kind": "tip",
@@ -34,20 +34,20 @@
   {
    "kind": "trend",
    "area": "spend",
-   "title": "Claude spend up 377% on the week before",
-   "detail": "$397 in the last 7 days, against $83. The two weeks before: $143 and $149. Busiest day: Tue 22 Dec, at $98."
+   "title": "Claude spend up 387% on the week before",
+   "detail": "$405 in the last 7 days, against $83. The two weeks before: $143 and $149. Busiest day: Tue 22 Dec, at $98."
   },
   {
    "kind": "trend",
    "area": "tools",
-   "title": "Claude Code use up 2.8x",
-   "detail": "2442 calls in the last 7 days, against 866 the week before."
+   "title": "Claude Code use up 2.9x",
+   "detail": "2494 calls in the last 7 days, against 866 the week before."
   },
   {
    "kind": "trend",
-   "area": "tasks",
-   "title": "Biggest task this week: Commit 749f427",
-   "detail": "\"fix(offline): keep the saved app when its host misbehaves\" cost $28, about 6 times your median task ($4.61)."
+   "area": "tools",
+   "title": "Antigravity use up 2.1x",
+   "detail": "173 calls in the last 7 days, against 84 the week before."
   }
  ]
 }
