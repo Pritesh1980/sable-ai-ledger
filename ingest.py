@@ -24,6 +24,7 @@ import sys
 import tempfile
 from functools import lru_cache
 from collections import Counter, defaultdict
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from statistics import median
 from urllib.parse import unquote
@@ -36,6 +37,7 @@ CLAUDE_DIR = os.environ.get('CLAUDE_PROJECTS', os.path.join(HOME, '.claude', 'pr
 CODEX_DIRS = [os.path.join(HOME, '.codex', 'sessions'), os.path.join(HOME, '.codex', 'archived_sessions')]
 # Antigravity: the agy CLI first, then the IDE. Each keeps conversations/<id>.db.
 ANTIGRAVITY_DIRS = [os.path.join(HOME, '.gemini', 'antigravity-cli'), os.path.join(HOME, '.gemini', 'antigravity')]
+OPENCODE_DIR = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.join(HOME, '.local', 'share'), 'opencode')
 GEMINI_CLI_DIR = os.path.join(HOME, '.gemini', 'tmp')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
 # Claude Code sessions that ran in the cloud, so their logs never reach this Mac: per-day
@@ -43,6 +45,9 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
 CLOUD_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cloud', 'claude-cloud-sessions.json')
 # Folders the agy logs name for each conversation, kept because those logs get pruned.
 FOLDERS_FILE = os.path.join(OUT, 'antigravity_folders.json')
+# Every opencode call seen so far (counts and project names, no text): deleting a session in opencode deletes its
+# calls, and the ledger should keep them.
+OPENCODE_FILE = os.path.join(OUT, 'opencode_calls.json')
 SINCE = '2026-05-01'
 
 # Claude API list prices, USD per million tokens: (input, output, cache read).
@@ -135,6 +140,11 @@ def norm_model(m):
     if not m:
         return 'unknown'
     m = m.split('[')[0]
+    # Gateways put the maker in front and spell versions with dots: ~anthropic/claude-opus-5.6 on OpenRouter,
+    # global.anthropic.claude-opus-5-6 on Bedrock. A free model ends in :free or -free.
+    m = re.sub(r'^(?:[a-z]+\.)?anthropic\.', '', m.split('/')[-1].lstrip('~')).replace(':free', '-free')
+    if m.startswith('claude-'):
+        m = m.replace('.', '-')
     return re.sub(r'-\d{8}$', '', m)
 
 
@@ -564,9 +574,9 @@ def rework_count(task_files, shipped, main_commits, own=(), days=14):
 ROLE_CODES = {'main': 0, 'agent': 0, 'subagent': 1, 'review': 2, 'auto-review': 3}
 
 
-def build_waveform(replies, codex_rows, since, agy_rows=(), main_commits=()):
-    """Every Claude reply, Codex call and Antigravity call since `since`, oldest first, as compact rows:
-    [unix time, model index, tool (0 Claude, 1 Codex, 2 Antigravity), context, output, cache written,
+def build_waveform(replies, codex_rows, since, agy_rows=(), main_commits=(), opencode_rows=()):
+    """Every Claude reply and Codex, Antigravity and opencode call since `since`, oldest first, as compact rows:
+    [unix time, model index, tool (0 Claude, 1 Codex, 2 Antigravity, 3 opencode), context, output, cache written,
     rebuild 0/1, role (0 main/agent, 1 subagent, 2 review, 3 auto-review), task index or -1, project index,
     session index or -1].
     `projects` lists project names in first-seen order (a record with no project counts as 'Unknown').
@@ -574,7 +584,7 @@ def build_waveform(replies, codex_rows, since, agy_rows=(), main_commits=()):
     from two tools gets two entries, and a record with no session gets -1 and adds nothing.
     `merges` lists every commit on main since `since`, oldest first, as [unix time, short sha, subject, PR number
     or None], the PR being the last trailing '(#N)' in the subject. Readers that only use elements 0-8 keep working.
-    Antigravity can run Claude models too, so the tool, not the model, says where a call came from."""
+    Antigravity and opencode can run Claude models too, so the tool, not the model, says where a call came from."""
     calls = []
     for r in replies:
         if r['ts'] >= since:
@@ -583,9 +593,9 @@ def build_waveform(replies, codex_rows, since, agy_rows=(), main_commits=()):
     for c in codex_rows:
         if c['ts'] >= since:
             calls.append((c['ts'], 1, c['model'], c['usage'], 0, c['role'], c.get('task'), c.get('project'), c.get('session')))
-    for a in agy_rows:
+    for tool, a in [(2, a) for a in agy_rows] + [(3, o) for o in opencode_rows]:
         if a['ts'] >= since:
-            calls.append((a['ts'], 2, a['model'], a['usage'], 0, a['role'], a.get('task'), a.get('project'), a.get('session')))
+            calls.append((a['ts'], tool, a['model'], a['usage'], 0, a['role'], a.get('task'), a.get('project'), a.get('session')))
     calls.sort(key=lambda c: c[0])
     models, tasks, projects, sessions, rows = {}, {}, {}, {}, []
     for ts, tool, model, u, rebuild, role, task, project, session in calls:
@@ -1026,10 +1036,11 @@ def load_codex():
     return rows, sessions
 
 
-def read_antigravity_db(path):
-    """One Antigravity conversation. Reads a copy (with its write-ahead log), so a running agy
-    is never locked out and nothing in ~/.gemini changes."""
-    tmp = tempfile.mkdtemp(prefix='agy-')
+@contextmanager
+def db_copy(path):
+    """A connection to a copy of a SQLite file (with its write-ahead log), so the tool that owns it is never
+    locked out and nothing in its folder changes."""
+    tmp = tempfile.mkdtemp(prefix='ledger-')
     try:
         copy = os.path.join(tmp, 'c.db')
         for suffix in ('', '-wal'):
@@ -1037,17 +1048,23 @@ def read_antigravity_db(path):
                 shutil.copyfile(path + suffix, copy + suffix)
         con = sqlite3.connect(copy)
         try:
-            traj = (con.execute('select data from trajectory_metadata_blob').fetchone() or [None])[0]
-            started = {}
-            for (meta,) in con.execute('select metadata from steps'):
-                ex, at = text_of(pb_get(meta, 12)), pb_get(meta, 1, 1)
-                if ex and isinstance(at, int):
-                    started[ex] = min(at, started.get(ex, at))
-            gens = [g for g in (antigravity_generation(b) for (b,) in con.execute('select data from gen_metadata order by idx')) if g]
+            yield con
         finally:
             con.close()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def read_antigravity_db(path):
+    """One Antigravity conversation, read from a copy of its database."""
+    with db_copy(path) as con:
+        traj = (con.execute('select data from trajectory_metadata_blob').fetchone() or [None])[0]
+        started = {}
+        for (meta,) in con.execute('select metadata from steps'):
+            ex, at = text_of(pb_get(meta, 12)), pb_get(meta, 1, 1)
+            if ex and isinstance(at, int):
+                started[ex] = min(at, started.get(ex, at))
+        gens = [g for g in (antigravity_generation(b) for (b,) in con.execute('select data from gen_metadata order by idx')) if g]
     created = pb_get(traj, 2, 1)
     for g in gens:
         at = started.get(g['exec']) or (created if isinstance(created, int) else None)
@@ -1189,6 +1206,45 @@ def load_gemini_cli():
             rows += [dict(r, tool='Gemini CLI', role='agent', project=project_of(root))
                      for r in gemini_cli_replies(iter_jsonl(path))]
     return rows
+
+
+def opencode_call(mid, session, parent, folder, data):
+    """One opencode model call, or None for a message that used no tokens (a failed call, say). opencode counts
+    cached tokens outside input and thinking outside output. `cost` is what opencode worked out for the call; it is
+    None when it recorded nothing for a model that isn't free, so a missing price can't pass for a free call."""
+    tok, model, at = data.get('tokens') or {}, data.get('model') or {}, (data.get('time') or {}).get('created')
+    cache, thinking = tok.get('cache') or {}, tok.get('reasoning') or 0
+    u = dict(input=tok.get('input') or 0, cw5=cache.get('write') or 0, cw1h=0, cache_read=cache.get('read') or 0,
+             output=(tok.get('output') or 0) + thinking, thinking=thinking)
+    if not at or not any(u.values()):
+        return None
+    name, spent = norm_model(model.get('id')), data.get('cost') or 0
+    return dict(id=mid, session=session, at=int(at), model=name, provider=model.get('providerID') or 'unknown',
+                role='subagent' if parent else 'agent', project=project_of(folder), usage=u,
+                cost=spent if spent > 0 else 0 if name.endswith('-free') else None)
+
+
+def read_opencode_db(path):
+    """Every model call in an opencode database, read from a copy so a running opencode is never locked."""
+    with db_copy(path) as con:
+        rows = con.execute("select m.id, m.session_id, s.parent_id, s.directory, m.data from session_message m "
+                           "join session_v2 s on s.id = m.session_id where m.type = 'assistant'").fetchall()
+    calls = (opencode_call(mid, sid, parent, folder, json.loads(data)) for mid, sid, parent, folder, data in rows)
+    return [c for c in calls if c]
+
+
+def load_opencode(saved, folder=None):
+    """Every opencode call on this Mac plus any saved earlier that are gone from it: (rows, calls to save)."""
+    calls = {c['id']: c for c in saved}
+    for path in sorted(glob.glob(os.path.join(folder or OPENCODE_DIR, 'opencode*.db'))):
+        try:
+            calls.update((c['id'], c) for c in read_opencode_db(path))
+        except (sqlite3.DatabaseError, ValueError) as e:  # an update can move its tables; the rest must still publish
+            print('opencode: could not read %s (%s), so only calls saved earlier are counted.' % (
+                os.path.basename(path), e))
+    keep = sorted(calls.values(), key=lambda c: (c['at'], c['id']))
+    return [dict(c, ts=datetime.fromtimestamp(c['at'] / 1000, timezone.utc), tool='opencode', task=None)
+            for c in keep], keep
 
 
 def cloud_rows(doc):
@@ -1416,8 +1472,8 @@ def insights(daily, tasks):
             'Ask Claude to test the risky part before it builds.' % (
                 len(reworked), len(recent), worst['task'], worst['rework']))))
 
-    # Tools: a big swing between Claude Code, Codex and Antigravity.
-    for tool in ('Claude Code', 'Codex', 'Antigravity'):
+    # Tools: a big swing in how much one is used.
+    for tool in ('Claude Code', 'Codex', 'Antigravity', 'opencode'):
         rows = [r for r in daily if r['tool'] == tool]
         a, b = replies(window(rows, 0, 7)), replies(window(rows, 7, 14))
         if max(a, b) >= 100 and b and (a >= 2 * b or b >= 2 * a):
@@ -1439,10 +1495,14 @@ def insights(daily, tasks):
 
 
 def unpriced(rows):
-    """Claude models with usage but no entry in PRICES. Their calls add up as $0, which reads as a cheap week, so
-    refresh.sh raises a notification naming them. Odd names are left out: these go into an AppleScript string."""
-    return sorted({r['model'] for r in rows
-                   if re.match(r'claude-[a-z0-9.-]+$', r['model'] or '') and r['model'] not in PRICES})
+    """Models whose calls add up as $0 for want of a price, which reads as a cheap week: any Claude model with no entry
+    in PRICES, and any opencode model that isn't free, has no recorded cost and has no price here. refresh.sh raises a
+    notification naming them. Odd names are left out: these go into an AppleScript string."""
+    def missing(r):
+        if r['tool'] == 'opencode':
+            return r.get('unpriced')
+        return r['model'].startswith('claude-') and r['model'] not in PRICES
+    return sorted({r['model'] for r in rows if re.match(r'[\w.:-]+$', r['model'] or '') and missing(r)})
 
 
 def refresh_stamp(now):
@@ -1460,6 +1520,11 @@ def build():
             saved_folders = json.load(f)
     agy_rows, agy_folders, agy_stats = load_antigravity(saved_folders)
     gemini_rows = agy_rows + load_gemini_cli()
+    saved_calls = []
+    if os.path.exists(OPENCODE_FILE):
+        with open(OPENCODE_FILE) as f:
+            saved_calls = json.load(f)
+    opencode_rows, opencode_calls = load_opencode(saved_calls)
     all_commits, main_commits = load_git()
     prs, issues, runs = load_github()
 
@@ -1594,6 +1659,14 @@ def build():
         row['replies'] += 1
         add(row, g['usage'])
         row['est_cost_usd'] = row.get('est_cost_usd', 0.0) + (g['est'] or 0)
+    for o in opencode_rows:
+        o['est'] = o['cost'] if o['cost'] is not None else est_cost(o['model'], o['usage'], day=local_day(o['ts']))
+        row = daily[(local_day(o['ts']), 'opencode', o['model'], o['role'], False, o['project'], '', '')]
+        row['replies'] += 1
+        add(row, o['usage'])
+        row['est_cost_usd'] = row.get('est_cost_usd', 0.0) + (o['est'] or 0)
+        if o['est'] is None:
+            row['unpriced'] = row.get('unpriced', 0) + 1
     daily_rows = []
     for (day, tool, model, role, attributed, project, mode, effort), row in sorted(daily.items()):
         row = dict(row)
@@ -1747,11 +1820,14 @@ def build():
     for name, rows in datasets.items():
         with open(os.path.join(OUT, name + '.json'), 'w') as f:
             json.dump(rows, f, separators=(',', ':'))
+    with open(OPENCODE_FILE, 'w') as f:
+        json.dump(opencode_calls, f, indent=0, sort_keys=True)
     with open(FOLDERS_FILE, 'w') as f:
         json.dump(agy_folders, f, indent=0, sort_keys=True)
     # The last 30 days: the window both Claude Code and Codex logs fully cover.
     since = replies[-1]['ts'] - timedelta(days=30)
-    waveform = build_waveform(replies, codex_rows, since, agy_rows, main_commits=main_commits)
+    waveform = build_waveform(replies, codex_rows, since, agy_rows, main_commits=main_commits,
+                              opencode_rows=opencode_rows)
     with open(os.path.join(OUT, 'waveform.json'), 'w') as f:
         json.dump(waveform, f, separators=(',', ':'))
     print('  out/waveform.json  %d calls since %s  %d KB' % (
@@ -1787,6 +1863,7 @@ def build():
           'projects, %d calls%s' % (
               placed, agy_stats['by folder'], agy_stats['by log'], agy_stats['by request'], agy_stats['other'],
               len(agy_rows), ', %d unreadable' % agy_stats['unreadable'] if agy_stats['unreadable'] else ''))
+    print('opencode: %d calls' % len(opencode_rows))
     print('Gemini CLI: %d replies' % (len(gemini_rows) - len(agy_rows)))
     calls = Counter()
     for row in daily_rows:

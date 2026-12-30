@@ -35,6 +35,7 @@
   --m-sonnet: #b3910b;
   --m-fable: #3552bc;
   --m-gemini: #927fe7;
+  --m-opencode: #b5dcd8; /* a tool, not a maker: it runs anyone's models */
   --m-other: #6f6a60; /* grey on purpose: Haiku and anything unnamed, a sliver of the calls */
   --display: 'Marcellus', 'Trajan Pro', 'Times New Roman', serif;
   --ui: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
@@ -258,7 +259,7 @@ button, input { font: inherit; color: inherit; }
 
 <main>
   <section class="wrap part" id="week" aria-label="This week">
-    <p class="note scope" id="scope">Loading Claude Code, Codex and Antigravity usage.</p>
+    <p class="note scope" id="scope">Loading Claude Code, Codex, Antigravity and opencode usage.</p>
     <div class="stage" id="stage">
       <canvas id="coil" tabindex="-1" aria-hidden="true"></canvas>
       <div class="coil-hours" id="coil-hours" aria-hidden="true"><span>midnight</span><span>6am</span><span>noon</span><span>6pm</span></div>
@@ -349,8 +350,9 @@ button, input { font: inherit; color: inherit; }
       <div><dt>CI first time</dt><dd>The first commit CI ran on for that task passed.</dd></div>
       <div><dt>Fixed later</dt><dd>A fix commit on main, within 14 days, touched the same source files. Tasks newer than that are left out, since they have had no time to need one. A rough signal.</dd></div>
       <div><dt>Gemini</dt><dd>Antigravity (agy) and the older Gemini CLI.</dd></div>
+      <div><dt>opencode</dt><dd>Runs models from many makers, through OpenRouter and others. Each call costs what opencode worked out for it, or nothing for a free model. Its calls count in the week and By project, but not yet towards tasks.</dd></div>
       <div><dt>Estimated cost</dt><dd>GPT and Gemini work priced at API rates found online, marked "estimate" in the prices below. Week and task costs include them. Where Claude's cost went and By project are Claude only.</dd></div>
-      <div><dt>Call</dt><dd>One model response: a reply in Claude Code, a model turn in Codex, a generation in Antigravity.</dd></div>
+      <div><dt>Call</dt><dd>One model response: a reply in Claude Code, a model turn in Codex, a generation in Antigravity, a reply in opencode.</dd></div>
     </dl>
       </div></details>
       <details id="fold-prices"><summary>Prices used</summary><div class="fold">
@@ -362,7 +364,7 @@ button, input { font: inherit; color: inherit; }
 </main>
 
 <footer class="wrap foot">
-  <p>From every Claude Code, Codex and Antigravity log on this Mac, plus Claude cloud sessions, Sable's git history and GitHub. Refreshed every morning.</p>
+  <p>From every Claude Code, Codex, Antigravity and opencode log on this Mac, plus Claude cloud sessions, Sable's git history and GitHub. Refreshed every morning.</p>
 </footer>
 
 <script>
@@ -380,6 +382,7 @@ button, input { font: inherit; color: inherit; }
     { id: 'claude-fable', name: 'Fable', color: cssv('--m-fable') },
     { id: 'codex', name: 'Codex', color: cssv('--m-codex') },
     { id: 'agy', name: 'Antigravity', color: cssv('--m-gemini') },
+    { id: 'opencode', name: 'opencode', color: cssv('--m-opencode') },
     { id: 'other', name: 'Other models', color: cssv('--m-other') },
   ];
   const GROUP = Object.fromEntries(GROUPS.map((g) => [g.id, g]));
@@ -393,13 +396,14 @@ button, input { font: inherit; color: inherit; }
     { id: 'claude', name: 'Claude', color: cssv('--m-opus') },
     { id: 'openai', name: 'GPT', color: cssv('--m-codex') },
     { id: 'gemini', name: 'Gemini', color: cssv('--m-gemini') },
+    { id: 'other', name: 'Others', color: cssv('--m-other') }, // DeepSeek and the like, through opencode
   ];
   const MAKER = Object.fromEntries(MAKERS.map((m) => [m.id, m]));
   const GEMINI_TOOLS = ['Antigravity', 'Gemini CLI'];
   const makerOf = (r) => (r.model.startsWith('claude-') ? 'claude'
     : r.model.startsWith('gemini') ? 'gemini'
     : r.model.startsWith('gpt-') || r.model.startsWith('codex') || r.tool === 'Codex' ? 'openai'
-    : r.tool === 'Claude Code' ? 'claude' : 'gemini');
+    : r.tool === 'Claude Code' ? 'claude' : GEMINI_TOOLS.includes(r.tool) ? 'gemini' : 'other');
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   // claude-opus-5-5 -> Opus 5.5, gpt-6.1-sol -> GPT-6.1 Sol, gemini-3.6-flash -> Gemini 3.6 Flash
@@ -603,13 +607,15 @@ button, input { font: inherit; color: inherit; }
       g.setAttribute('aria-hidden', 'true');
       grid.push(g);
     }
+    // Others joins once it has cost something: free models would only add a $0.
+    const makers = MAKERS.filter((m) => m.id !== 'other' || W.some((w) => w.by.other >= 0.5));
     const bars = W.map((w, i) => {
       const b = el('button', 'week');
       b.type = 'button';
       b.dataset.week = w.to;
-      b.setAttribute('aria-label', span(w) + ': ' + F.usd0(w.total) + '. ' + MAKERS.map((m) => m.name + ' ' + F.usd0(w.by[m.id])).join(', '));
+      b.setAttribute('aria-label', span(w) + ': ' + F.usd0(w.total) + '. ' + makers.map((m) => m.name + ' ' + F.usd0(w.by[m.id])).join(', '));
       b.append(el('b', null, i === 7 || w === top ? F.usd0(w.total) : ''));
-      [...MAKERS].reverse().forEach((m) => {
+      [...makers].reverse().forEach((m) => {
         if (w.by[m.id] / scale < 0.004) return;
         const s = el('span', 'seg-bar');
         s.style.height = (w.by[m.id] / scale) * 100 + '%';
@@ -625,7 +631,7 @@ button, input { font: inherit; color: inherit; }
       bars.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
       coil.week = [W[i].from, W[i].to];
       if (coil.api) coil.api.highlight(W[i].from, W[i].to);
-      $('#wk-legend').replaceChildren(el('li', 'when', span(W[i]) + (i === 7 ? '' : ', ' + F.usd0(W[i].total))), ...MAKERS.map((m) => {
+      $('#wk-legend').replaceChildren(el('li', 'when', span(W[i]) + (i === 7 ? '' : ', ' + F.usd0(W[i].total))), ...makers.map((m) => {
         const li = el('li'), v = W[i].by[m.id], c = i ? change(v, W[i - 1].by[m.id]) : null;
         li.append(swatch(m.color), m.name + (m.id === 'claude' ? '' : ' (est.)') + ' ', el('b', null, F.usd0(v)));
         if (c != null && Math.abs(c) >= 1 && W[i - 1].by[m.id] >= 5) li.append((c > 0 ? ' up ' : ' down ') + Math.abs(c) + '%');
@@ -683,9 +689,9 @@ button, input { font: inherit; color: inherit; }
 
   // ---------------------------------------------------------------- waveform
   const wave = { p: 1, hover: -1 };
-  // Row tool codes from ingest.py: 0 Claude Code (above the line), 1 Codex and 2 Antigravity (below it).
-  // Claude Code is coloured by model; the other two by tool.
-  const WAVE_TOOLS = ['Claude Code', 'Codex', 'Antigravity'];
+  // Row tool codes from ingest.py: 0 Claude Code (above the line), 1 Codex, 2 Antigravity and 3 opencode (below it).
+  // Claude Code is coloured by model; the others by tool.
+  const WAVE_TOOLS = ['Claude Code', 'Codex', 'Antigravity', 'opencode'];
   // Release days, from the maker's own page. Add a line here when a model comes out: the waveform marks it
   // while its day is in the window, once the model has made RELEASE_SHARE of the calls shown.
   const RELEASES = [
@@ -693,8 +699,9 @@ button, input { font: inherit; color: inherit; }
     { model: 'claude-sonnet-5-6', day: '2026-12-21' }, // same
   ];
   const RELEASE_SHARE = 0.05;
+  const RARE = ['agy', 'opencode'];
   const waveWho = (r) => WAVE_TOOLS[r[2]] + ', ' + (r[2] === 1 ? wave.models[r[1]] : modelName(wave.models[r[1]]));
-  const waveGroup = (r) => (r[2] === 1 ? 'codex' : r[2] === 2 ? 'agy' : groupOf(wave.models[r[1]]));
+  const waveGroup = (r) => (r[2] === 1 ? 'codex' : r[2] === 2 ? 'agy' : r[2] === 3 ? 'opencode' : groupOf(wave.models[r[1]]));
   function initWave(D, S) {
     const W = D.wave;
     wave.rows = W.rows;
@@ -720,8 +727,10 @@ button, input { font: inherit; color: inherit; }
       if (!byColor.has(g)) byColor.set(g, []);
       byColor.get(g).push(i);
     });
-    // Antigravity is a few dozen calls among thousands, so it is drawn last, over Codex.
-    wave.byColor = new Map([...byColor].sort((a, b) => (a[0] === 'agy') - (b[0] === 'agy')));
+    // Antigravity and opencode are a few dozen calls among thousands, so they are drawn last, over Codex.
+    wave.byColor = new Map([...byColor].sort((a, b) => RARE.includes(a[0]) - RARE.includes(b[0])));
+    wave.below = listed(WAVE_TOOLS.filter((_, i) => i && (i < 3 || W.rows.some((r) => r[2] === i))));
+    wave.canvas.setAttribute('aria-label', 'Waveform of every model call in the last 30 days: Claude Code above the line, ' + wave.below + ' below it');
     wave.days = [];
     let prev = '';
     W.rows.forEach((r, i) => {
@@ -846,9 +855,9 @@ button, input { font: inherit; color: inherit; }
     const bw = Math.max(1, step * 0.92);
     for (const [g, idx] of wave.byColor) {
       ctx.fillStyle = GROUP[g].color;
-      // Antigravity at full strength and at least 2.5px wide, or its few calls vanish among Codex's
-      ctx.globalAlpha = g === 'codex' ? 0.62 : g === 'agy' ? 1 : 0.72;
-      const ww = g === 'agy' ? Math.max(2.5, bw) : bw;
+      // Antigravity and opencode at full strength and at least 2.5px wide, or their few calls vanish among Codex's
+      ctx.globalAlpha = g === 'codex' ? 0.62 : RARE.includes(g) ? 1 : 0.72;
+      const ww = RARE.includes(g) ? Math.max(2.5, bw) : bw;
       for (const i of idx) {
         if (i >= n) break;
         const r = rows[i];
@@ -869,7 +878,7 @@ button, input { font: inherit; color: inherit; }
     ctx.lineJoin = 'round';
     ctx.lineWidth = 4;
     ctx.strokeStyle = T.ink;
-    for (const [name, y] of [['Claude Code', mid - 12], ['Codex and Antigravity', mid + 14]]) {
+    for (const [name, y] of [['Claude Code', mid - 12], [wave.below, mid + 14]]) {
       ctx.strokeText(name, padL + 6, y);
       ctx.fillStyle = T.bone;
       ctx.fillText(name, padL + 6, y);
@@ -1550,19 +1559,21 @@ button, input { font: inherit; color: inherit; }
     const tokens = (r) => r.input + r.cw5 + r.cw1h + r.cache_read + r.output;
     const by = new Map();
     for (const r of D.daily) {
-      const p = by.get(r.project || 'Unknown') || { calls: 0, cost: 0, claude: 0, codex: 0, gemini: 0 };
+      const p = by.get(r.project || 'Unknown') || { calls: 0, cost: 0, claude: 0, codex: 0, gemini: 0, opencode: 0 };
       p.calls += r.replies;
       if (r.tool === 'Claude Code') { p.claude += tokens(r); p.cost += r.cost_usd || 0; }
       else if (r.tool === 'Codex') p.codex += tokens(r);
+      else if (r.tool === 'opencode') p.opencode += tokens(r);
       else p.gemini += tokens(r);
       by.set(r.project || 'Unknown', p);
     }
-    const rows = [...by].sort((a, b) => (b[1].claude + b[1].codex + b[1].gemini) - (a[1].claude + a[1].codex + a[1].gemini));
+    const all = (p) => p.claude + p.codex + p.gemini + p.opencode;
+    const rows = [...by].sort((a, b) => all(b[1]) - all(a[1]));
     const first = D.daily.reduce((m, r) => (r.day < m ? r.day : m), D.daily[0].day);
     $('#projects-note').textContent = 'Every call since ' + F.day(first) + ', by the folder it ran in.';
     const thead = el('thead');
     const hr = el('tr');
-    ['Project', 'Calls', 'Claude cost', 'Claude tokens', 'Codex tokens', 'Antigravity tokens'].forEach((h, i) => {
+    ['Project', 'Calls', 'Claude cost', 'Claude tokens', 'Codex tokens', 'Antigravity tokens', 'opencode tokens'].forEach((h, i) => {
       const th = el('th', i ? 'num' : null, h);
       th.scope = 'col';
       hr.appendChild(th);
@@ -1573,7 +1584,7 @@ button, input { font: inherit; color: inherit; }
       const tr = el('tr');
       tr.append(el('td', null, name), el('td', 'num', F.int(p.calls)), el('td', 'num', p.claude ? F.usd(p.cost) : '\u2014'),
         el('td', 'num', p.claude ? F.big(p.claude) : '\u2014'), el('td', 'num', p.codex ? F.big(p.codex) : '\u2014'),
-        el('td', 'num', p.gemini ? F.big(p.gemini) : '\u2014'));
+        el('td', 'num', p.gemini ? F.big(p.gemini) : '\u2014'), el('td', 'num', p.opencode ? F.big(p.opencode) : '\u2014'));
       tbody.appendChild(tr);
     });
     $('#tbl-projects').replaceChildren(thead, tbody);

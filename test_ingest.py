@@ -1,6 +1,10 @@
 """Unit tests for the pure parts of ingest.py: run with `python3 -m unittest -v`."""
+import contextlib
+import io
+import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -907,3 +911,79 @@ class Unpriced(unittest.TestCase):
         rows = [day_row('2026-12-22', tool='Codex', model='gpt-9', cost_usd=None), day_row('2026-12-22', model='unknown'),
                 day_row('2026-12-22', model='claude-x" & (do shell script "id")')]
         self.assertEqual(ing.unpriced(rows), [])
+
+
+def oc_data(model='deepseek-v4.1-flash-free', provider='opencode', cost=0, tokens=None, at=1796248968256):
+    return dict(time=dict(created=at), model=dict(id=model, providerID=provider), cost=cost, tokens=tokens or dict(
+        input=125, output=623, reasoning=1451, cache=dict(read=12544, write=10)))
+
+
+class Opencode(unittest.TestCase):
+    def call(self, parent=None, **kw):
+        return ing.opencode_call('m1', 's1', parent, ing.HOME + '/code/opencode-play', oc_data(**kw))
+
+    def test_model_names_from_gateways_match_the_ledgers(self):
+        for raw, name in {
+                'anthropic/claude-opus-5.6': 'claude-opus-5-6', '~anthropic/claude-opus-5.6[1m]': 'claude-opus-5-6',
+                'global.anthropic.claude-fable-5-2': 'claude-fable-5-2', 'openai/gpt-6.2-sol': 'gpt-6.2-sol',
+                'recursive/flint-v1.0:free': 'flint-v1.0-free', 'gemini-3.8-flash': 'gemini-3.8-flash'}.items():
+            self.assertEqual(ing.norm_model(raw), name)
+
+    def test_counts_cache_and_thinking_like_the_other_tools(self):
+        c = self.call()
+        self.assertEqual(c['usage'], dict(input=125, cw5=10, cw1h=0, cache_read=12544, output=2074, thinking=1451))
+        self.assertEqual((c['project'], c['role'], c['provider']), ('opencode-play', 'agent', 'opencode'))
+        self.assertEqual(self.call(parent='s0')['role'], 'subagent')
+
+    def test_a_failed_call_is_left_out(self):
+        self.assertIsNone(self.call(tokens=dict(input=0, output=0)))
+        self.assertIsNone(ing.opencode_call('m', 's', None, '/x', dict(time=dict(created=1), model=dict(id='x'))))
+
+    def test_free_is_told_apart_from_no_price(self):
+        self.assertEqual(self.call()['cost'], 0)
+        self.assertEqual(self.call(model='deepseek/deepseek-v4', provider='openrouter', cost=0.02)['cost'], 0.02)
+        self.assertIsNone(self.call(model='deepseek/deepseek-v4', provider='openrouter')['cost'])
+
+    def test_unpriced_names_opencode_models_that_are_not_free(self):
+        rows = [day_row('2026-12-29', tool='opencode', model='deepseek-v4', unpriced=2),
+                day_row('2026-12-29', tool='opencode', model='flint-v1.0-free')]
+        self.assertEqual(ing.unpriced(rows), ['deepseek-v4'])
+
+    def make_db(self, folder, ids):
+        con = sqlite3.connect(os.path.join(folder, 'opencode.db'))
+        con.executescript('drop table if exists session_v2; drop table if exists session_message;'
+                          'create table session_v2 (id text, parent_id text, directory text);'
+                          'create table session_message (id text, session_id text, type text, data text);')
+        con.execute('insert into session_v2 values (?, ?, ?)', ('s1', None, ing.HOME + '/code/opencode-play'))
+        con.executemany('insert into session_message values (?, ?, ?, ?)',
+                        [(i, 's1', 'assistant', json.dumps(oc_data())) for i in ids] + [('u', 's1', 'user', '{}')])
+        con.commit()
+        con.close()
+
+    def test_keeps_calls_whose_session_was_deleted(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.make_db(d, ['a', 'b'])
+            rows, saved = ing.load_opencode([], d)
+            self.assertEqual([r['id'] for r in rows], ['a', 'b'])
+            self.make_db(d, ['b', 'c'])
+            rows, saved = ing.load_opencode(json.loads(json.dumps(saved)), d)
+            self.assertEqual([c['id'] for c in saved], ['a', 'b', 'c'])
+            self.assertEqual((rows[0]['tool'], rows[0]['ts'].year), ('opencode', 2026))
+
+    def test_a_database_it_cannot_read_does_not_stop_the_refresh(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.make_db(d, ['a'])
+            _, saved = ing.load_opencode([], d)
+            con = sqlite3.connect(os.path.join(d, 'opencode.db'))
+            con.execute('drop table session_message')
+            con.commit()
+            con.close()
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                rows, _ = ing.load_opencode(saved, d)
+            self.assertEqual([r['id'] for r in rows], ['a'])
+            self.assertIn('could not read opencode.db', out.getvalue())
+
+    def test_waveform_gives_opencode_its_own_tool_code(self):
+        t = datetime(2026, 12, 2, tzinfo=timezone.utc)
+        row = dict(self.call(), ts=t, task=None)
+        self.assertEqual(ing.build_waveform([], [], t, opencode_rows=[row])['rows'][0][2], 3)

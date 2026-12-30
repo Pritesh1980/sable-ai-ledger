@@ -40,6 +40,7 @@ and CI come from Sable's git and GitHub only, so only Sable work is attributed t
 | Claude Code transcripts | `~/.claude/projects/` (every project) | Tokens, cache, thinking, model, branch, folder per reply |
 | Codex sessions | `~/.codex/sessions/` and `archived_sessions/`, plain or `.jsonl.zst` (needs the `zstd` tool) | Tokens per call, model, role, branch, folder |
 | Antigravity (agy CLI and IDE) | `~/.gemini/antigravity-cli/` and `~/.gemini/antigravity/`, one SQLite file per conversation in `conversations/`, plus each conversation's `brain/<id>/.system_generated/logs/transcript.jsonl` | Tokens per generation, model, effort level and two-model mode (from the SQLite); the branches and PRs its commands named (from the transcript) |
+| opencode | `~/.local/share/opencode/opencode*.db` (SQLite) | Tokens and cost per call, model, provider, folder |
 | Gemini CLI (before agy) | `~/.gemini/tmp/<project>/chats/` | Tokens per reply, model |
 | git + GitHub (`gh`) | the Sable repo | PRs, issues, CI runs, diff sizes, rework |
 
@@ -113,7 +114,8 @@ Gemini section, calendar, context line, weekly scatter, monthly chart and Codex 
   moves to another AI.
 - A rate needs 5 tasks and a median 3, or it is blank. "Fixed later" judges only tasks that have had the full 14
   days a fix is looked for: a newer one has had no time to need one, and would flatter whoever led it.
-- One colour, one meaning: red is Claude (and Opus), teal GPT, violet Gemini, gold Sonnet, blue Fable.
+- One colour, one meaning: red is Claude (and Opus), teal GPT, violet Gemini, gold Sonnet, blue Fable,
+  pale mint opencode (a tool, since it runs any maker's models).
   Claude is grouped by family, so a new version needs no edit; tooltips and task rows still name the exact one.
   Haiku has no colour of its own and counts as "Other models".
 - Every call marks the day a model came out with a dashed line. The dates are typed into `RELEASES` in
@@ -121,7 +123,7 @@ Gemini section, calendar, context line, weekly scatter, monthly chart and Codex 
   window, at the first call of that day (the chart runs by call, not by clock).
 - The spiral above the week's figure is every call of the last 30 days (`out/waveform.json`) drawn with three.js:
   a turn a day from the centre out to today, laid like a clock face with noon at the front, Claude Code's calls
-  rising above the disc and Codex and Antigravity's hanging below, as far as the tokens they read. A week's bar
+  rising above the disc and the other tools' hanging below, as far as the tokens they read. A week's bar
   lights that week's turns. three.js (pinned, about 170 KB over the wire) loads after the figure has drawn, and
   the service worker keeps it for offline. With no WebGL, or no library, the band never opens.
 
@@ -166,6 +168,20 @@ only), and a Gemini model can be a task's lead model.
 Each row of `out/waveform.json` ends with project and session indices (into `projects` and `sessions`), and
 `merges` lists main's first-parent history. The timeline used them until 2026-12-01; the page no longer does.
 
+## opencode
+
+opencode runs models from many makers and logs every call, whoever serves it (OpenRouter, Bedrock, its own free
+models). `load_opencode()` reads a copy of its database, never message text.
+
+- **Kept after deletion:** `out/opencode_calls.json` holds each call seen (counts, model, provider, project). Deleting
+  a session in opencode deletes its calls, which would otherwise trip the shrink guard and stop the refresh.
+- **Cost** (`est_cost_usd`) is what opencode worked out for the call. When it recorded none, a model ending in `-free`
+  is $0, a model with a price here uses that, and anything else is unpriced and named in the notification.
+- **Names:** `norm_model()` turns gateway names into the ledger's own (`anthropic/claude-opus-5.6` on OpenRouter becomes
+  `claude-opus-5-6`), in every tool's log.
+- **Not yet:** opencode logs no branch, so its calls join no task.
+- **If an update moves its tables**, the ingest says so in the log, counts the saved calls and carries on.
+
 ## Daily refresh
 
 At 05:00 launchd runs `refresh.sh` on this Mac, or runs it on wake if the Mac was
@@ -176,7 +192,8 @@ changed), and pushes to https://github.com/Pritesh1980/sable-ai-ledger. That pus
 the Pages workflow. It waits up to 5 minutes for the network (a run that starts on wake can beat it), and
 if the ingest's shrink guard stops it, tries once more 3 minutes later, since a conversation
 being written can read short. It shows a macOS notification if anything fails.
-It also shows one naming any Claude model with usage but no entry in `PRICES`, which would otherwise count as $0.
+It also shows one naming any Claude model with usage but no entry in `PRICES`, or any paid opencode model with no
+cost, since either would otherwise count as $0.
 The data is still published, and the notification comes back each run until the price is added.
 
 If the Mac sleeps all day, the page shows the previous day's data until the next run.
