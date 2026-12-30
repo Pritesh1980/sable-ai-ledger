@@ -1,0 +1,182 @@
+[
+{
+"at": 1794610614914,
+"cost": 0,
+"id": "msg_1d720d279001mZlg09yamggtdH",
+"model": "flint-v1.0-free",
+"project": "opencode-play",
+"provider": "openrouter",
+"role": "agent",
+"session": "ses_e28e132b3ffemE4exqN09Q8zK0",
+"usage": {
+"cache_read": 0,
+"cw1h": 0,
+"cw5": 0,
+"input": 9071,
+"output": 41,
+"thinking": 29
+}
+},
+{
+"at": 1794610649603,
+"cost": 0,
+"id": "msg_1d72159fc001to5jTlfYJOTv4S",
+"model": "flint-v1.0-free",
+"project": "opencode-play",
+"provider": "openrouter",
+"role": "agent",
+"session": "ses_e28e132b3ffemE4exqN09Q8zK0",
+"usage": {
+"cache_read": 9088,
+"cw1h": 0,
+"cw5": 0,
+"input": 44,
+"output": 95,
+"thinking": 80
+}
+},
+{
+"at": 1794610650659,
+"cost": 0,
+"id": "msg_1d7215e1d001eD7ZtAd78miOiv",
+"model": "flint-v1.0-free",
+"project": "opencode-play",
+"provider": "openrouter",
+"role": "agent",
+"session": "ses_e28e132b3ffemE4exqN09Q8zK0",
+"usage": {
+"cache_read": 9216,
+"cw1h": 0,
+"cw5": 0,
+"input": 20,
+"output": 11,
+"thinking": 0
+}
+},
+{
+"at": 1794610651343,
+"cost": 0,
+"id": "msg_1d72160c7001PEkLGTNOyLqvK6",
+"model": "flint-v1.0-free",
+"project": "opencode-play",
+"provider": "openrouter",
+"role": "agent",
+"session": "ses_e28e132b3ffemE4exqN09Q8zK0",
+"usage": {
+"cache_read": 9216,
+"cw1h": 0,
+"cw5": 0,
+"input": 51,
+"output": 49,
+"thinking": 21
+}
+},
+{
+"at": 1794856302615,
+"cost": 0,
+"id": "msg_1e5c5b806001vh1hRUkyfMmMoW",
+"model": "deepseek-v4.1-flash-free",
+"project": "opencode-play",
+"provider": "opencode",
+"role": "agent",
+"session": "ses_e28e132b3ffemE4exqN09Q8zK0",
+"usage": {
+"cache_read": 512,
+"cw1h": 0,
+"cw5": 0,
+"input": 9288,
+"output": 485,
+"thinking": 408
+}
+},
+{
+"at": 1794856308114,
+"cost": 0,
+"id": "msg_1e5c5cd8b0015lYQrib2pwAEQq",
+"model": "deepseek-v4.1-flash-free",
+"project": "opencode-play",
+"provider": "opencode",
+"role": "agent",
+"session": "ses_e28e132b3ffemE4exqN09Q8zK0",
+"usage": {
+"cache_read": 9728,
+"cw1h": 0,
+"cw5": 0,
+"input": 739,
+"output": 265,
+"thinking": 75
+}
+},
+{
+"at": 1796248956144,
+"cost": 0,
+"id": "msg_238c7ece3001JVBlx8DBhHE5O3",
+"model": "deepseek-v4.1-flash-free",
+"project": "opencode-play",
+"provider": "opencode",
+"role": "agent",
+"session": "ses_dc73813bfffejSmMkHYdnu0HyG",
+"usage": {
+"cache_read": 2304,
+"cw1h": 0,
+"cw5": 0,
+"input": 7296,
+"output": 136,
+"thinking": 88
+}
+},
+{
+"at": 1796248959159,
+"cost": 0,
+"id": "msg_238c7f8af001Muh1I5maJesLjf",
+"model": "deepseek-v4.1-flash-free",
+"project": "opencode-play",
+"provider": "opencode",
+"role": "agent",
+"session": "ses_dc73813bfffejSmMkHYdnu0HyG",
+"usage": {
+"cache_read": 2304,
+"cw1h": 0,
+"cw5": 0,
+"input": 7719,
+"output": 1061,
+"thinking": 974
+}
+},
+{
+"at": 1796248965830,
+"cost": 0,
+"id": "msg_238c812bc001YAZxJin68o1K75",
+"model": "deepseek-v4.1-flash-free",
+"project": "opencode-play",
+"provider": "opencode",
+"role": "agent",
+"session": "ses_dc73813bfffejSmMkHYdnu0HyG",
+"usage": {
+"cache_read": 11008,
+"cw1h": 0,
+"cw5": 0,
+"input": 1236,
+"output": 409,
+"thinking": 335
+}
+},
+{
+"at": 1796248968256,
+"cost": 0,
+"id": "msg_238c81c37001sFFr64vKbJPb8o",
+"model": "deepseek-v4.1-flash-free",
+"project": "opencode-play",
+"provider": "opencode",
+"role": "agent",
+"session": "ses_dc73813bfffejSmMkHYdnu0HyG",
+"usage": {
+"cache_read": 12544,
+"cw1h": 0,
+"cw5": 0,
+"input": 125,
+"output": 2074,
+"thinking": 1451
+}
+}
+]

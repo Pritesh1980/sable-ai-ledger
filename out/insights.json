@@ -1,5 +1,5 @@
 {
- "through": "2026-12-27",
+ "through": "2026-12-30",
  "items": [
   {
    "kind": "tip",
@@ -11,43 +11,43 @@
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each main-session reply read 311k tokens on average in the last 7 days (204k the week before). Re-reading it was 16% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each main-session reply read 295k tokens on average in the last 7 days (315k the week before). Re-reading it was 15% of Claude spend. Start a new session, or /clear, for each new task."
   },
   {
    "kind": "tip",
    "area": "subagents",
    "title": "Keep subagents lean",
-   "detail": "Each subagent reply read 185k tokens on average in the last 7 days (127k the week before). Give each subagent a narrow brief and only the files it needs."
+   "detail": "Each subagent reply read 210k tokens on average in the last 7 days (160k the week before). Give each subagent a narrow brief and only the files it needs."
   },
   {
    "kind": "tip",
    "area": "rebuilds",
    "title": "Start fresh after a break instead of resuming",
-   "detail": "36 cache rebuilds cost $40 in the last 7 days (19 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
+   "detail": "27 cache rebuilds cost $34 in the last 7 days (14 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
   },
   {
    "kind": "tip",
    "area": "rework",
    "title": "Ask for tests on the tricky part up front",
-   "detail": "11 of 43 tasks shipped two to six weeks ago had a fix touch the same files within 14 days, most PR #265 (2). Ask Claude to test the risky part before it builds."
+   "detail": "5 of 41 tasks shipped two to six weeks ago had a fix touch the same files within 14 days, most PR #265 (2). Ask Claude to test the risky part before it builds."
   },
   {
    "kind": "trend",
    "area": "spend",
-   "title": "Claude spend up 387% on the week before",
-   "detail": "$405 in the last 7 days, against $83. The two weeks before: $143 and $149. Busiest day: Tue 22 Dec, at $98."
+   "title": "Claude spend up 19% on the week before",
+   "detail": "$240 in the last 7 days, against $202. That is the third week running it has risen. Busiest day: Thu 24 Dec, at $89."
+  },
+  {
+   "kind": "trend",
+   "area": "ci",
+   "title": "CI passing first time more often",
+   "detail": "100% of tasks shipped in the last 14 days passed CI first time, up from 88% before."
   },
   {
    "kind": "trend",
    "area": "tools",
-   "title": "Claude Code use up 2.9x",
-   "detail": "2494 calls in the last 7 days, against 866 the week before."
-  },
-  {
-   "kind": "trend",
-   "area": "tools",
-   "title": "Antigravity use up 2.1x",
-   "detail": "173 calls in the last 7 days, against 84 the week before."
+   "title": "Antigravity use up 2.5x",
+   "detail": "156 calls in the last 7 days, against 63 the week before."
   }
  ]
 }
