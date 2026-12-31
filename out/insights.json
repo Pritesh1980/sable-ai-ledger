@@ -11,13 +11,7 @@
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each main-session reply read 295k tokens on average in the last 7 days (315k the week before). Re-reading it was 15% of Claude spend. Start a new session, or /clear, for each new task."
-  },
-  {
-   "kind": "tip",
-   "area": "subagents",
-   "title": "Keep subagents lean",
-   "detail": "Each subagent reply read 210k tokens on average in the last 7 days (160k the week before). Give each subagent a narrow brief and only the files it needs."
+   "detail": "Each main-session reply read 294k tokens on average in the last 7 days (315k the week before). Re-reading it was 14% of Claude spend. Start a new session, or /clear, for each new task."
   },
   {
    "kind": "tip",
@@ -34,8 +28,8 @@
   {
    "kind": "trend",
    "area": "spend",
-   "title": "Claude spend up 19% on the week before",
-   "detail": "$240 in the last 7 days, against $202. That is the third week running it has risen. Busiest day: Thu 24 Dec, at $89."
+   "title": "Claude spend up 34% on the week before",
+   "detail": "$270 in the last 7 days, against $202. That is the third week running it has risen. Busiest day: Thu 24 Dec, at $89."
   },
   {
    "kind": "trend",
@@ -46,8 +40,14 @@
   {
    "kind": "trend",
    "area": "tools",
-   "title": "Antigravity use up 2.5x",
-   "detail": "156 calls in the last 7 days, against 63 the week before."
+   "title": "Antigravity use up 2.7x",
+   "detail": "173 calls in the last 7 days, against 63 the week before."
+  },
+  {
+   "kind": "trend",
+   "area": "tasks",
+   "title": "Biggest task this week: Commit 749f427",
+   "detail": "\"fix(offline): keep the saved app when its host misbehaves\" cost $28, about 6 times your median task ($4.61)."
   }
  ]
 }
