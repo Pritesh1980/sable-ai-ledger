@@ -1,5 +1,5 @@
 {
- "through": "2026-12-30",
+ "through": "2027-01-01",
  "items": [
   {
    "kind": "tip",
@@ -11,43 +11,43 @@
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each main-session reply read 294k tokens on average in the last 7 days (315k the week before). Re-reading it was 14% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each main-session reply read 225k tokens on average in the last 7 days (337k the week before). Re-reading it was 13% of Claude spend. Start a new session, or /clear, for each new task."
   },
   {
    "kind": "tip",
    "area": "rebuilds",
    "title": "Start fresh after a break instead of resuming",
-   "detail": "27 cache rebuilds cost $34 in the last 7 days (14 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
+   "detail": "28 cache rebuilds cost $34 in the last 7 days (24 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
   },
   {
    "kind": "tip",
    "area": "rework",
    "title": "Ask for tests on the tricky part up front",
-   "detail": "5 of 41 tasks shipped two to six weeks ago had a fix touch the same files within 14 days, most PR #265 (2). Ask Claude to test the risky part before it builds."
+   "detail": "5 of 43 tasks shipped two to six weeks ago had a fix touch the same files within 14 days, most PR #265 (2). Ask Claude to test the risky part before it builds."
   },
   {
    "kind": "trend",
    "area": "spend",
-   "title": "Claude spend up 34% on the week before",
-   "detail": "$270 in the last 7 days, against $202. That is the third week running it has risen. Busiest day: Thu 24 Dec, at $89."
+   "title": "Claude spend down 60% on the week before",
+   "detail": "$149 in the last 7 days, against $374. The two weeks before: $136 and $123. Busiest day: Wed 30 Dec, at $64."
   },
   {
    "kind": "trend",
    "area": "ci",
    "title": "CI passing first time more often",
-   "detail": "100% of tasks shipped in the last 14 days passed CI first time, up from 88% before."
+   "detail": "100% of tasks shipped in the last 14 days passed CI first time, up from 87% before."
   },
   {
    "kind": "trend",
    "area": "tools",
-   "title": "Antigravity use up 2.7x",
-   "detail": "173 calls in the last 7 days, against 63 the week before."
+   "title": "Claude Code use down 63%",
+   "detail": "843 calls in the last 7 days, against 2287 the week before."
   },
   {
    "kind": "trend",
-   "area": "tasks",
-   "title": "Biggest task this week: Commit 749f427",
-   "detail": "\"fix(offline): keep the saved app when its host misbehaves\" cost $28, about 6 times your median task ($4.61)."
+   "area": "tools",
+   "title": "Codex use up 2.6x",
+   "detail": "488 calls in the last 7 days, against 187 the week before."
   }
  ]
 }
