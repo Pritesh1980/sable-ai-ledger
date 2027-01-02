@@ -11,13 +11,13 @@
    "kind": "tip",
    "area": "context",
    "title": "Keep sessions to one task each",
-   "detail": "Each main-session reply read 225k tokens on average in the last 7 days (337k the week before). Re-reading it was 13% of Claude spend. Start a new session, or /clear, for each new task."
+   "detail": "Each main-session reply read 217k tokens on average in the last 7 days (337k the week before). Re-reading it was 14% of Claude spend. Start a new session, or /clear, for each new task."
   },
   {
    "kind": "tip",
    "area": "rebuilds",
    "title": "Start fresh after a break instead of resuming",
-   "detail": "28 cache rebuilds cost $34 in the last 7 days (24 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
+   "detail": "30 cache rebuilds cost $37 in the last 7 days (24 the week before). The cache expires after an idle hour, so after a break start a new session, or /compact before you step away."
   },
   {
    "kind": "tip",
@@ -28,8 +28,8 @@
   {
    "kind": "trend",
    "area": "spend",
-   "title": "Claude spend down 60% on the week before",
-   "detail": "$149 in the last 7 days, against $374. The two weeks before: $136 and $123. Busiest day: Wed 30 Dec, at $64."
+   "title": "Claude spend down 54% on the week before",
+   "detail": "$172 in the last 7 days, against $374. The two weeks before: $136 and $123. Busiest day: Wed 30 Dec, at $64."
   },
   {
    "kind": "trend",
@@ -40,8 +40,8 @@
   {
    "kind": "trend",
    "area": "tools",
-   "title": "Claude Code use down 63%",
-   "detail": "843 calls in the last 7 days, against 2287 the week before."
+   "title": "Claude Code use down 55%",
+   "detail": "1021 calls in the last 7 days, against 2287 the week before."
   },
   {
    "kind": "trend",
